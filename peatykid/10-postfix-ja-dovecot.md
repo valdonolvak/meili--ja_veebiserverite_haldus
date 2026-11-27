@@ -619,12 +619,30 @@ sudo ls /home/mari/Maildir/new/
 
 **Test 2 – port 25 väljastpoolt (nagu teine server):**
 
+Selle testi võid teha **Ubuntus** (`swaks` on seal 10.2-st olemas) või – realistlikumalt – **Debianist**, sest siis tuleb ühendus päriselt teisest masinast nagu võõralt meiliserverilt. Debianis pole `swaks`-i vaikimisi (viga `bash: swaks: käsku ei ole`), paigalda see enne:
+
+**Debian (valikuline):**
+
+```bash
+sudo apt install -y swaks
+```
+
+**Ubuntu või Debian:**
+
 ```bash
 swaks --server 192.168.XXX.20 --helo test.perenimi.local \
       --from jaan@perenimi.local --to mari@perenimi.local
 ```
 
 Oodatav: `<-  250 2.0.0 Ok: queued as …`
+
+Kui käivitasid testi Debianist, näed Ubuntu logis (`sudo tail /var/log/mail.log`), et ühendus tuli teisest masinast:
+
+```text
+postfix/smtpd[…]: connect from debian.perenimi.local[192.168.XXX.10]
+```
+
+Sama kehtib testi 3 kohta – ka relee keeldu on kõige õigem kontrollida Debianist.
 
 > **Mis on `--helo test.perenimi.local`?** SMTP-vestluse alguses ütleb **klient** (see, kes kirja toob), kes ta on: `EHLO <minu nimi>`. Test 2 mängib **võõrast meiliserverit**, kes toob Marile kirja, seega `--helo` on selle välise serveri nimi, mitte meie serveri nimi. Meie server on `mail.perenimi.local` – seda näed vastuses `250-mail.perenimi.local` ja seda sihtkohta tähistab `--server`.
 >
