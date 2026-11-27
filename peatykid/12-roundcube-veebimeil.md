@@ -223,6 +223,45 @@ postfix/lmtp[…]: …: to=<jaan@perenimi.local>, relay=mail.perenimi.local[priv
 
 Pane tähele: Postfixi jaoks on klient **Ubuntu ise** (Roundcube), mitte Windows – Windows räägib ainult HTTPS-i Apache'iga.
 
+#### Kui sisselogimisel tuleb „Ei õnnestunud IMAP serveriga ühendust luua“
+
+Roundcube ei jõudnud Dovecotini või ei usaldanud selle serti. Parool pole siin süüdi – vale parooli korral oleks teade „Sisselogimine ebaõnnestus“. Vaata kõigepealt, mida Roundcube logis ütleb:
+
+**Ubuntu:**
+
+```bash
+sudo tail -5 /var/log/roundcube/errors.log
+```
+
+| Logis | Põhjus | Lahendus |
+| --- | --- | --- |
+| `certificate verify failed` / `self-signed certificate` | Dovecotil on **ajutine isesigneeritud sert** (10.4) või Ubuntu ei usalda labori CA-d | tee peatükk 8 (8.8–8.10 ja 8.14) – **õige lahendus**; ajutiselt vt allpool |
+| `Connection refused` … `:143` | `imap_host` on endiselt `localhost:143`, aga port 143 on Dovecotis suletud (10.7) | 12.3: `imap_host = ['ssl://mail.perenimi.local:993']` |
+| `Connection refused` … `:993` | Dovecot ei tööta | `sudo systemctl status dovecot`, `sudo ss -tlnp \| grep 993` |
+| `getaddrinfo failed` / `Name or service not known` | Ubuntu ei leia nime `mail.perenimi.local` | `getent hosts mail.perenimi.local` peab andma `192.168.XXX.20` (2.6, 3.6) |
+
+Kontrolli sama ühendust käsurealt – see teeb täpselt seda, mida Roundcube:
+
+```bash
+openssl s_client -connect mail.perenimi.local:993 -verify_hostname mail.perenimi.local </dev/null 2>/dev/null | grep "Verify return"
+# Verify return code: 0 (ok)                          -> sert korras
+# Verify return code: 18 (self signed certificate)    -> ajutine sert, vt allpool
+```
+
+**Ajutine lahendus, kui peatükk 8 on tegemata.** Roundcube'ile saab öelda, et ta Dovecoti ja Postfixi serti ei kontrolliks. Lisa faili `/etc/roundcube/config.inc.php` lõppu:
+
+```php
+// AJUTINE: isesigneeritud sert (peatükk 8 tegemata). Kustuta pärast peatükki 8.14!
+$config['imap_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
+$config['smtp_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
+```
+
+```bash
+sudo php -l /etc/roundcube/config.inc.php      # No syntax errors detected
+```
+
+Logi uuesti sisse – muutus kehtib kohe, Apache'it taaskäivitama ei pea. Ühendus on endiselt krüpteeritud, aga Roundcube ei kontrolli enam, **kellega** ta räägib – sama olukord nagu brauseris „jätka ikkagi“ (8.15). Ubuntu sees, kus Roundcube ja Dovecot on samas masinas, on see laboris talutav, kuid tootmises mitte kunagi. Kui peatükk 8 on tehtud, kustuta need kolm rida.
+
 ### 12.8 Thunderbird (valikuline)
 
 Thunderbirdi või Outlooki saab samale postkastile seadistada käsitsi:
