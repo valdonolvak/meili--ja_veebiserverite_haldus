@@ -344,6 +344,8 @@ sudo nano /etc/postfix/login_maps.regexp
 postmap -q "mari@perenimi.local" regexp:/etc/postfix/login_maps.regexp     # mari, mari@perenimi.local
 ```
 
+> **Aga kasutajat `mari` veel pole?** Pole vaja. `postmap -q` ei otsi kasutajaid ega postkaste – ta ainult **rakendab tabelit tekstile**: annad sisse aadressi, saad vastu, mida regulaaravaldis sellest teeb. Sama vastuse saad ka olematu nimega: `postmap -q "keegi@perenimi.local" regexp:…` → `keegi, keegi@perenimi.local`. See tabel ütleb ainult „kui keegi saadab aadressilt X, peab ta olema sisse loginud nimega Y“. Kas kasutaja Y päriselt olemas on ja kas tema parool on õige, kontrollib Dovecot sisselogimisel. Kasutajad `mari` ja `jaan` luuakse jaotises 10.8; serveri praegune konto (nt `kasutaja`) on haldamiseks, mitte meilikasutaja.
+
 **Kuidas regulaaravaldis töötab:** `^([^@]+)@perenimi\.local$` tabab iga aadressi meie domeenis; sulgudes osa (`[^@]+` = „üks või rohkem märki, mis pole @“) jäetakse meelde ja see on `${1}`. Aadressi `mari@perenimi.local` puhul on `${1}` = `mari`, seega tohivad seda aadressi kasutada sisselogijad `mari` ja `mari@perenimi.local`. Kui Jaan logib sisse ja kirjutab saatjaks `mari@perenimi.local`, pole `jaan` vastuses ja Postfix keeldub (`reject_sender_login_mismatch` pordil 587, 10.6).
 
 **Vahekontroll:**
