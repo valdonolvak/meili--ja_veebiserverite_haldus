@@ -624,6 +624,12 @@ swaks --server 192.168.XXX.20 --helo test.perenimi.local \
 
 Oodatav: `<-  250 2.0.0 Ok: queued as …`
 
+> **Mis on `--helo test.perenimi.local`?** SMTP-vestluse alguses ütleb **klient** (see, kes kirja toob), kes ta on: `EHLO <minu nimi>`. Test 2 mängib **võõrast meiliserverit**, kes toob Marile kirja, seega `--helo` on selle välise serveri nimi, mitte meie serveri nimi. Meie server on `mail.perenimi.local` – seda näed vastuses `250-mail.perenimi.local` ja seda sihtkohta tähistab `--server`.
+>
+> - **Miks mitte `mail.perenimi.local`?** Siis tutvustaks klient end meie enda serverina. Postfix seda vaikimisi ei keela, aga see pole realistlik: päris internetis on see tüüpiline võltsimise tunnus ja paljud serverid lükkavad sellise HELO tagasi.
+> - **Miks täisnimi, mitte lihtsalt `test`?** `swaks` ühendub aadressile `192.168.XXX.20`, seega Postfixi jaoks tuleb klient IP-lt `.20`, mitte `127.0.0.1`. See pole `mynetworks`-is, seega kehtib `reject_non_fqdn_helo_hostname` (10.5) ja `--helo test` annaks `504 … Helo command rejected: need fully-qualified hostname`. Proovi järele – see on hea lisatest.
+> - Nime sisu (`test.…`, `server.example.org`) ei ole oluline – oluline on, et see oleks punktiga täisnimi.
+
 **Test 3 – avatud relee test (PEAB ebaõnnestuma):**
 
 ```bash
