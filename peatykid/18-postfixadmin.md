@@ -63,6 +63,7 @@ MariaDB on Ubuntus juba olemas (peatükk 7, blogi kaugandmebaas).
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y postfixadmin
 ```
 

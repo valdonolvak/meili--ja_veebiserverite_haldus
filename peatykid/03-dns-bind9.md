@@ -42,6 +42,7 @@ DNS (*Domain Name System*) tõlgib nimed IP-aadressideks. Ilma DNS-ita ei leia b
 **Debian:**
 
 ```bash
+sudo apt update
 sudo apt install -y bind9 bind9-utils bind9-dnsutils
 sudo systemctl status named
 ```

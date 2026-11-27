@@ -33,6 +33,7 @@ Seepärast peavad enne Roundcube'i kõik peatüki 10 testid töötama: kui IMAP 
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y apache2 roundcube roundcube-sqlite3 roundcube-plugins php-intl
 ```
 

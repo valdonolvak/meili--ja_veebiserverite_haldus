@@ -38,6 +38,7 @@ DKIM põhineb samal võtmepaari ideel nagu TLS-serdid (peatükk 8), kuid ilma CA
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y opendkim opendkim-tools
 
 sudo mkdir -p /etc/opendkim/keys/perenimi.local
@@ -272,6 +273,7 @@ Fail `jail.d/meiliserver.conf` kirjutab üle vaikeseadeid failist `jail.conf` (s
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y fail2ban
 sudo nano /etc/fail2ban/jail.d/meiliserver.conf
 ```

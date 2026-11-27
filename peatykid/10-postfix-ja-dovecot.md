@@ -96,6 +96,7 @@ Pärast muudatust: `sudo postfix check` (süntaks) ja `sudo systemctl reload pos
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y postfix dovecot-imapd dovecot-lmtpd swaks mailutils
 ```
 
@@ -624,6 +625,7 @@ Selle testi võid teha **Ubuntus** (`swaks` on seal 10.2-st olemas) või – rea
 **Debian (valikuline):**
 
 ```bash
+sudo apt update
 sudo apt install -y swaks
 ```
 

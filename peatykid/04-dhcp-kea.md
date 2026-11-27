@@ -64,6 +64,7 @@ Kuidas aru saada, et teine server on võrgus? Windowsis `ipconfig /all` → rida
 **Debian:**
 
 ```bash
+sudo apt update
 sudo apt install -y kea-dhcp4-server
 systemctl status kea-dhcp4-server
 ```

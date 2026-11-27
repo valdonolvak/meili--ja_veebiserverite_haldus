@@ -26,6 +26,7 @@ Apache2 on üks levinumaid veebiservereid. Üks Apache võib teenindada sadu sai
 **Debian:**
 
 ```bash
+sudo apt update
 sudo apt install -y apache2
 sudo systemctl enable --now apache2
 sudo ufw allow 80/tcp
@@ -542,6 +543,7 @@ Seni kaitsesime **faile**. Rünnakud käivad aga sageli läbi päringu **sisu**:
 **Paigaldus (Debian):**
 
 ```bash
+sudo apt update
 sudo apt install -y libapache2-mod-security2 modsecurity-crs
 sudo cp /etc/modsecurity/modsecurity.conf-recommended /etc/modsecurity/modsecurity.conf
 apache2ctl -M | grep security          # security2_module (shared)

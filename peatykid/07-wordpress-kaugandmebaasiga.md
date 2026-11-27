@@ -26,6 +26,7 @@ Kõik kolm lukku peavad olema lahti, et ühendus töötaks – ja ainult Debiani
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y mariadb-server
 sudo systemctl enable --now mariadb
 sudo mariadb-secure-installation        # vastused nagu peatükis 6.3 (Ubuntu MariaDB 10.11 – samad küsimused)

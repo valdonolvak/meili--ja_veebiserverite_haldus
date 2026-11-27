@@ -26,6 +26,7 @@ Peatüki sammud:
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y postfix-mysql dovecot-mysql
 postconf -m | grep mysql          # mysql – Postfix oskab nüüd mysql:-tabeleid
 ```

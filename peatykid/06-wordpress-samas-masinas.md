@@ -26,6 +26,7 @@
 **Debian:**
 
 ```bash
+sudo apt update
 sudo apt install -y mariadb-server \
   php libapache2-mod-php php-mysql php-curl php-gd php-mbstring \
   php-xml php-zip php-intl php-imagick

@@ -28,6 +28,7 @@ Kui Debiani paigaldusel anti **root-kasutajale parool**, siis `sudo` paketti ei 
 
 ```bash
 su -                        # muutu rootiks (küsib root-kasutaja parooli)
+apt update
 apt install sudo -y
 usermod -aG sudo opilane    # asenda "opilane" oma kasutajanimega
 exit
@@ -176,6 +177,14 @@ sudo apt install -y curl wget nano unzip ca-certificates bind9-dnsutils net-tool
 
 `bind9-dnsutils` annab käsud `dig`, `nslookup`, `host`; `net-tools` vana `netstat`-i (uus vaste on `ss`).
 
+| Käsk | Mida teeb |
+| --- | --- |
+| `apt update` | laadib pakettide **nimekirja** uuesti alla (mis versioonid on olemas ja kust need saab). Midagi ei paigaldata. |
+| `apt full-upgrade` | uuendab paigaldatud paketid nimekirja järgi |
+| `apt install` | paigaldab paketi nimekirjas olevast versioonist |
+
+> **Tee `apt update` alati enne `apt install`-i**, kui viimasest uuendusest on möödas rohkem kui paar tundi. Pakettide nimekiri vananeb: hoidlas asendatakse vana versioon uuega ja vana fail kustutatakse. Vana nimekirjaga `apt install` otsib faili, mida enam pole, ja annab vea `404 Not Found` / `Unable to fetch some archives` või `E: Unable to locate package …`. Seepärast on selle õppematerjali igas paigaldusplokis esimene rida `sudo apt update`.
+
 ### 2.8 SSH ja võtmepõhine sisselogimine Windowsist
 
 Servereid hallatakse **kaugelt**. Proxmoxi konsool sobib paigalduseks ja hädaolukorraks, aga igapäevatöö käib SSH-ga (*Secure Shell*, port 22): Windowsi PowerShellist saab käske kopeerida ja kleepida, avada mitu akent korraga ning kopeerida faile `scp`-ga.
@@ -189,6 +198,7 @@ Debian paigaldab OpenSSH serveri, kui paigaldusel valiti „SSH server“. Ubunt
 **Debian ja Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y openssh-server
 sudo systemctl enable --now ssh
 sudo ss -tlnp | grep :22          # LISTEN 0.0.0.0:22 … sshd
@@ -413,6 +423,7 @@ Kõik teenused saadavad oma logiread **systemd-journaldile**. See hoiab neid bin
 **Debian:**
 
 ```bash
+sudo apt update
 sudo apt install -y rsyslog
 sudo systemctl enable --now rsyslog
 ls -l /var/log/*.log /var/log/syslog

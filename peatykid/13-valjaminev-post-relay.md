@@ -62,6 +62,7 @@ Postfix kasutab SASL-i kahes suunas. **Serverina** (meie kasutajad logivad meie 
 **Ubuntu:**
 
 ```bash
+sudo apt update
 sudo apt install -y libsasl2-modules
 ```
 
