@@ -2,6 +2,19 @@
 
 Selles peatükis paigaldame PostfixAdmini, mis loob MariaDB-sse meiliandmebaasi, ja lisame veebiliidesest domeenid, postkastid ja aliased. **Selle peatüki lõpuks on andmed andmebaasis, kuid Postfix ja Dovecot ei kasuta neid veel** – nende ümberlülitamine on peatükis 19. Nii saad andmed rahulikult valmis teha, ilma et töötav server vahepeal katki läheks.
 
+> **Enne alustamist**
+>
+> | Vaja | Peatükk | Kontroll |
+> | --- | --- | --- |
+> | DNS: `perenimi.local` MX-kirje, Debiani tsooni saab muuta | 3 | `dig +short MX perenimi.local` |
+> | MariaDB Ubuntus | 7 | `sudo mariadb -e "SELECT VERSION();"` |
+> | Labori sert `mail.perenimi.local` | 8 | `ls /etc/ssl/certs/mail.perenimi.local.crt` |
+> | Postfix ja Dovecot töötavad (10.10 testid) | 10 | `systemctl is-active postfix dovecot` |
+> | Roundcube'i HTTPS-vhost (PostfixAdmin tuleb samasse) | 12 | `https://mail.perenimi.local` avaneb |
+> | OpenDKIM – alles jaotise 20.2 jaoks | 11 | `systemctl is-active opendkim` |
+>
+> Täielik selgitus ja kiirkontroll: [17.0 Eeldused](17-andmebaasipohine-meiliserver.md#170-eeldused-mis-peab-enne-osa-iii-t-töötama). **Tee Ubuntust Proxmoxis hetktõmmis** `enne-osa-3`.
+
 ### 18.1 Mõisted
 
 | Termin | Selgitus |

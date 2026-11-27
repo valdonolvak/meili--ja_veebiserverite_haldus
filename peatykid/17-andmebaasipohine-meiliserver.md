@@ -8,6 +8,41 @@ Osas III ehitame sama serveri ümber nii, et **domeenid, postkastid, aliased ja 
 
 *Joonis 17.1: PostfixAdmin kirjutab andmebaasi, Postfix ja Dovecot loevad*
 
+### 17.0 Eeldused: mis peab enne Osa III-t töötama
+
+Osa III **ei ehita meiliserverit nullist**. Me võtame peatükkides 10–12 tehtud töötava serveri ja vahetame ühe osa: **kust Postfix ja Dovecot teavad, millised domeenid, postkastid ja paroolid on olemas**. Kõik muu – võrk, DNS, sert, TLS, Postfixi ja Dovecoti põhiseaded, Roundcube – jääb samaks (vt tabel 17.9). Seepärast peavad need enne olema tehtud ja töötama.
+
+| Peatükk | Mis peab olema tehtud | Milleks Osa III seda vajab | Kohustuslik? |
+| --- | --- | --- | --- |
+| 2 | staatiline IP, hostinimi `mail.perenimi.local`, ufw | sama server, sama nimi | jah |
+| 3 | BIND9 Debianis, tsoonis `mail` A-kirje ja **MX-kirje** | PostfixAdmin ei lase lisada domeeni, millel DNS-is kirjeid pole (18.2); teise domeeni `pood` kirjed lisatakse samasse tsooni | jah |
+| 7 | **MariaDB Ubuntus** (`mariadb-server`, `mariadb-secure-installation`) | PostfixAdmini andmebaas tuleb samasse MariaDB-sse; Postfix ja Dovecot hakkavad sealt lugema | jah |
+| 8 | labori CA ja serdid; Ubuntus `mail.perenimi.local.crt`, Ubuntu usaldab CA-d | PostfixAdmini veebiliides tuleb HTTPS-iga; Postfix ja Dovecot kasutavad edasi sama serti | jah |
+| 10 | **Postfix ja Dovecot töötavad**, kõik 10.10 testid läbivad | peatükis 19 muudame just neid seadistusi (`main.cf`, `local.conf`); Mari ja Jaani vanad kirjad kolitakse andmebaasi postkastidesse (19.8) | jah |
+| 11 | OpenDKIM, SPF, DMARC, fail2ban | töötavad edasi muutmata; **jaotis 20.2** (DKIM teisele domeenile) eeldab, et OpenDKIM on seadistatud | 18–19 jaoks ei, 20.2 jaoks jah |
+| 12 | Roundcube `https://mail.perenimi.local` | PostfixAdmin lisatakse **samasse HTTPS-vhosti** (18.5); pärast peatükki 19 logitakse Roundcube'i sisse täisaadressiga | jah |
+| 13 | relay | töötab edasi muutmata, ei ole vajalik | ei |
+
+**Kiirkontroll Ubuntus enne alustamist** – kõik read peavad andma oodatud tulemuse:
+
+```bash
+dig +short MX perenimi.local                        # 10 mail.perenimi.local.   (peatükk 3)
+hostname -f                                         # mail.perenimi.local       (2.6)
+sudo mariadb -e "SELECT VERSION();"                 # 10.11.x-MariaDB           (peatükk 7)
+openssl x509 -in /etc/ssl/certs/mail.perenimi.local.crt -noout -subject   # CN = mail.perenimi.local (8.14)
+systemctl is-active postfix dovecot apache2         # active active active      (10, 12)
+sudo ss -tlnp | grep -E ':(25|465|587|993|443) '    # kõik viis porti kuulavad
+swaks --server 192.168.XXX.20 --helo test.perenimi.local \
+  --from jaan@perenimi.local --to mari@perenimi.local  # lõpus "250 2.0.0 Ok"   (10.10)
+systemctl is-active opendkim                        # active – vajalik jaotises 20.2 (peatükk 11)
+```
+
+Ava lisaks Windowsis `https://mail.perenimi.local`, logi sisse kasutajana `mari` ja veendu, et kiri jõudis kohale. Kui mõni rida ebaõnnestub, paranda see **enne** Osa III-t: hiljem on raske aru saada, kas viga on vanas seadistuses või andmebaasis.
+
+> **Tee Ubuntust Proxmoxis hetktõmmis** `enne-osa-3` (VM → *Snapshots* → *Take Snapshot*). Osa III muudab töötava serveri sisemust; kui midagi läheb valesti, saad 10 sekundiga tagasi töötava Osa II serveri juurde.
+
+**Mida Osa III-s juurde tuleb** (paigaldatakse peatükkides 18–19): paketid `postfixadmin`, `postfix-mysql`, `dovecot-mysql`; andmebaas `postfixadmin`; süsteemikasutaja `vmail` (UID 5000) ja kaust `/var/vmail`; lugemiskasutaja `mail_lugeja`; SQL-päringute failid `/etc/postfix/sql/*.cf` ja `/etc/dovecot/dovecot-sql.conf.ext`.
+
 ### 17.1 Miks andmebaas?
 
 | Küsimus | Linuxi kasutajad (Osa II) | Andmebaas (Osa III) |
@@ -144,4 +179,4 @@ Teised võimalused: **ViMbAdmin**, **Modoboa** (Python, sisaldab ka DKIM-i ja st
 
 Interaktiivne harjutus: [virtuaalpostkastide simulaator](https://valdonolvak.github.io/meili--ja_veebiserverite_haldus/interaktiivne/virtuaal-simulaator.html) – muuda tabeleid ja vaata, milliseid SQL-päringuid Postfix ja Dovecot teevad.
 
-> **Eeldus:** peatükkide 10–12 seadistus töötab (kõik 10.10 testid läbivad, Roundcube töötab). Tee Ubuntust Proxmoxis **hetktõmmis** `enne-osa-3` – kui midagi läheb valesti, saad tagasi töötava Osa II serveri juurde.
+> **Eeldused** ja kiirkontroll on jaotises [17.0](#170-eeldused-mis-peab-enne-osa-iii-t-töötama). Enne peatükki 18 tee Ubuntust hetktõmmis `enne-osa-3`.
