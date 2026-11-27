@@ -196,7 +196,7 @@ Ilma TLS-ita liigub SMTP võrgus avatekstina: igaüks, kes näeb võrguliiklust,
 > ```bash
 > ls -l /etc/ssl/certs/mail.perenimi.local.crt /etc/ssl/private/mail.perenimi.local.key
 > openssl x509 -in /etc/ssl/certs/mail.perenimi.local.crt -noout -subject -ext subjectAltName
-> openssl verify /etc/ssl/certs/mail.perenimi.local.crt       # …: OK
+> openssl verify /etc/ssl/certs/mail.perenimi.local.crt       # …: OK (ajutise serdiga error 18 – vt allpool)
 > ```
 >
 > **Kui faile pole**, tee enne peatüki 8 jaotised [8.8–8.10](08-labori-ca-ja-https.md#88-labori-ca-loomine-debian) ja [8.14](08-labori-ca-ja-https.md#814-meiliserveri-serdid-ubuntu). Postfix käivitub ka ilma serdita, aga TLS ei tööta: logis on `cannot load certificate` ja pordid 587/465/993 ei võta kliente vastu. **Või tee kohe all olev ajutine sert.**
@@ -215,7 +215,20 @@ sudo openssl req -x509 -newkey rsa:2048 -nodes -days 90 \
 sudo chown root:ssl-cert /etc/ssl/private/mail.perenimi.local.key
 sudo chmod 640 /etc/ssl/private/mail.perenimi.local.key
 ls -l /etc/ssl/certs/mail.perenimi.local.crt /etc/ssl/private/mail.perenimi.local.key
+openssl x509 -in /etc/ssl/certs/mail.perenimi.local.crt -noout -subject -issuer -dates
 ```
+
+Viimane käsk näitab, et `subject` ja `issuer` on sama (`CN = mail.perenimi.local`) – see ongi isesigneeritud sert – ja et `notAfter` on 90 päeva pärast.
+
+> **`openssl verify` annab ajutise serdiga vea – see on õige.**
+>
+> ```text
+> CN = mail.perenimi.local
+> error 18 at 0 depth lookup: self-signed certificate
+> error /etc/ssl/certs/mail.perenimi.local.crt: verification failed
+> ```
+>
+> `openssl verify` kontrollib, kas serdi on allkirjastanud **usaldatud CA**. Isesigneeritud serdi on allkirjastanud ta ise ja Ubuntu usaldusloendis teda pole (error 18 = *self-signed certificate*). Postfix ja Dovecot töötavad sellega siiski – nemad ainult **esitavad** serti, nad ei kontrolli seda. `OK` tuleb alles pärast peatükki 8, kui sert on labori CA allkirjaga ja CA on Ubuntu usaldusloendis.
 
 | Valik | Tähendus |
 | --- | --- |
@@ -227,11 +240,12 @@ ls -l /etc/ssl/certs/mail.perenimi.local.crt /etc/ssl/private/mail.perenimi.loca
 
 Mis on teisiti kui labori CA serdiga: Thunderbird, Outlook ja Roundcube **hoiatavad** serdi pärast („väljastaja tundmatu“), sest seda pole allkirjastanud ükski usaldatud CA. Testid (10.10) ja `swaks` töötavad, sest nad sertifikaati vaikimisi ei kontrolli. Roundcube'i jaoks (peatükk 12) tee siiski peatükk 8 – Roundcube kontrollib Dovecoti ja Postfixi serti.
 
-**Kui teed hiljem peatüki 8**, kirjuta jaotises 8.14 need kaks faili üle õigete failidega ja taaskäivita teenused – seadistust muutma ei pea, sest failinimed on samad:
+**Hiljem, kui peatükk 8 on tehtud**, kirjuta jaotises 8.14 need kaks faili üle õigete failidega ja taaskäivita teenused – seadistust muutma ei pea, sest failinimed on samad:
 
 ```bash
+# alles PÄRAST peatüki 8.14 tegemist:
 sudo systemctl restart postfix dovecot
-openssl verify /etc/ssl/certs/mail.perenimi.local.crt      # nüüd: OK
+openssl verify /etc/ssl/certs/mail.perenimi.local.crt      # mail.perenimi.local.crt: OK
 ```
 
 Postfixis on TLS-i jaoks **kaks seadete komplekti**:
