@@ -595,6 +595,8 @@ Port 25 peab olema avatud kõigile (teised serverid toovad kirju), 587/465/993 o
 
 Kõik testid tee **Ubuntus**. Logi jälgimiseks ava teine SSH-aken: `sudo tail -f /var/log/mail.log`.
 
+> `swaks` paigaldati jaotises 10.2 ainult Ubuntusse. Teste 2 ja 3 („võõras server toob kirja“) on veelgi realistlikum teha **Debianist** – siis tuleb ühendus päriselt teisest masinast. Selleks paigalda ka Debiani: `sudo apt install -y swaks`. Muidu annab Debian `bash: swaks: käsku ei ole` (*command not found*).
+
 Testid on valitud nii, et iga test tõestab ühte seadistuse osa. **Testid 3, 5 ja 6 peavad ebaõnnestuma** – kui need õnnestuvad, on server ebaturvaline.
 
 | Test | Mida tõestab | Seadistus, mida testitakse |
