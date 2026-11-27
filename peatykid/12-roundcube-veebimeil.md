@@ -248,19 +248,41 @@ openssl s_client -connect mail.perenimi.local:993 -verify_hostname mail.perenimi
 # Verify return code: 18 (self signed certificate)    -> ajutine sert, vt allpool
 ```
 
-**Ajutine lahendus, kui peatükk 8 on tegemata.** Roundcube'ile saab öelda, et ta Dovecoti ja Postfixi serti ei kontrolliks. Lisa faili `/etc/roundcube/config.inc.php` lõppu:
+**Ajutine lahendus, kui peatükk 8 on tegemata.** Roundcube'ile saab öelda, et ta Dovecoti ja Postfixi serti ei kontrolliks.
 
-```php
-// AJUTINE: isesigneeritud sert (peatükk 8 tegemata). Kustuta pärast peatükki 8.14!
-$config['imap_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
-$config['smtp_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
-```
+**Ubuntu:**
 
-```bash
-sudo php -l /etc/roundcube/config.inc.php      # No syntax errors detected
-```
+1. Ava Roundcube'i seadistusfail:
 
-Logi uuesti sisse – muutus kehtib kohe, Apache'it taaskäivitama ei pea. Ühendus on endiselt krüpteeritud, aga Roundcube ei kontrolli enam, **kellega** ta räägib – sama olukord nagu brauseris „jätka ikkagi“ (8.15). Ubuntu sees, kus Roundcube ja Dovecot on samas masinas, on see laboris talutav, kuid tootmises mitte kunagi. Kui peatükk 8 on tehtud, kustuta need kolm rida.
+   ```bash
+   sudo nano /etc/roundcube/config.inc.php
+   ```
+
+2. Lisa faili **päris lõppu**:
+
+   ```php
+   // AJUTINE: isesigneeritud sert (peatükk 8 tegemata). Kustuta pärast peatükki 8.14!
+   $config['imap_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
+   $config['smtp_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
+   ```
+
+3. Kontrolli, et PHP süntaks on korras:
+
+   ```bash
+   sudo php -l /etc/roundcube/config.inc.php      # No syntax errors detected
+   ```
+
+4. Logi Windowsis uuesti sisse (`mari` või `mari@perenimi.local`). Muutus kehtib kohe, Apache'it taaskäivitama ei pea.
+
+**Kui sisselogimine ikka ei õnnestu**, vaata uuesti logi `sudo tail -3 /var/log/roundcube/errors.log`:
+
+| Logis nüüd | Tähendus | Mida teha |
+| --- | --- | --- |
+| `Login failed … AUTHENTICATIONFAILED` | ühendus **töötab**, vale on parool | `sudo doveadm auth test mari` – kas Dovecot võtab parooli vastu; vajadusel `sudo passwd mari` |
+| endiselt `Could not connect … Unknown reason` | read jäid lisamata või läksid vale faili | `grep conn_options /etc/roundcube/config.inc.php` peab näitama kahte rida |
+| `Connection refused` | Dovecot ei tööta | `sudo systemctl status dovecot` |
+
+Ühendus on endiselt krüpteeritud, aga Roundcube ei kontrolli enam, **kellega** ta räägib – sama olukord nagu brauseris „jätka ikkagi“ (8.15). Ubuntu sees, kus Roundcube ja Dovecot on samas masinas, on see laboris talutav, kuid tootmises mitte kunagi. **Kui peatükk 8 on tehtud, kustuta need kolm rida** – siis kontrollib Roundcube serti jälle.
 
 ### 12.8 Thunderbird (valikuline)
 
