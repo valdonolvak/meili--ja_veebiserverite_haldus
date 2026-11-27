@@ -6,7 +6,16 @@ Selles peatükis ehitame Ubuntu masinasse töötava meiliserveri: **Postfix** v�
 
 *Joonis 10.1: Postfixi ja Dovecoti koostöö*
 
-> **Eeldused:** Ubuntu hostinimi on `mail`, `hostname -f` annab `mail.perenimi.local` (2.6); DNS-is on `mail` A-, MX- ja PTR-kirje (3.6–3.7); serdid on paigaldatud (8.14). Kontrolli: `dig +short perenimi.local MX` → `10 mail.perenimi.local.`
+> **Enne alustamist** – need peavad olema tehtud:
+>
+> | Vaja | Peatükk | Kontroll Ubuntus |
+> | --- | --- | --- |
+> | Hostinimi `mail.perenimi.local` | 2.6 | `hostname -f` → `mail.perenimi.local` |
+> | DNS: `mail` A-kirje, MX-kirje ja PTR-kirje | 3.6–3.7 | `dig +short perenimi.local MX` → `10 mail.perenimi.local.` |
+> | **Meiliserveri sert ja võti** (teeb Debiani labori CA, paigaldatakse Ubuntusse) | **8.9 ja 8.14** | `ls -l /etc/ssl/certs/mail.perenimi.local.crt /etc/ssl/private/mail.perenimi.local.key` |
+> | Ubuntu usaldab labori CA-d | 8.14 | `openssl verify /etc/ssl/certs/mail.perenimi.local.crt` → `OK` |
+>
+> Selles peatükis serti **ei tehta** – seda ainult kasutatakse (10.4 Postfix, 10.7 Dovecot). Kui sert puudub, vaata 10.4 kasti „Kust sert tuleb?“.
 
 ### Mida selles peatükis ehitame
 
@@ -175,6 +184,33 @@ postconf -n | grep -E '^(myhostname|mydomain|mydestination|mynetworks|home_mailb
 ### 10.4 Postfix: TLS
 
 Ilma TLS-ita liigub SMTP võrgus avatekstina: igaüks, kes näeb võrguliiklust, loeb kirju ja – mis veel hullem – kasutajate paroole. TLS-i jaoks on Postfixil vaja sama serti, mis Apache'il ja Dovecotil (peatükk 8.14).
+
+> **Kust sert tuleb?** Serti selles peatükis ei tehta – see on valmis peatükist 8:
+>
+> 1. **8.9 (Debian):** labori CA allkirjastab meiliserveri serdi `mail.perenimi.local.crt` (SAN: `mail.perenimi.local`) ja teeb võtme `mail.perenimi.local.key`.
+> 2. **8.10 (Debian):** failid kopeeritakse `scp`-ga Ubuntu kodukausta.
+> 3. **8.14 (Ubuntu):** sert läheb kausta `/etc/ssl/certs/`, võti kausta `/etc/ssl/private/` (õigused `640 root:ssl-cert`) ja labori CA Ubuntu usaldusloendisse.
+>
+> Kontrolli enne jätkamist:
+>
+> ```bash
+> ls -l /etc/ssl/certs/mail.perenimi.local.crt /etc/ssl/private/mail.perenimi.local.key
+> openssl x509 -in /etc/ssl/certs/mail.perenimi.local.crt -noout -subject -ext subjectAltName
+> openssl verify /etc/ssl/certs/mail.perenimi.local.crt       # …: OK
+> ```
+>
+> **Kui faile pole**, tee enne peatüki 8 jaotised [8.8–8.10](08-labori-ca-ja-https.md#88-labori-ca-loomine-debian) ja [8.14](08-labori-ca-ja-https.md#814-meiliserveri-serdid-ubuntu). Postfix käivitub ka ilma serdita, aga TLS ei tööta: logis on `cannot load certificate` ja pordid 587/465/993 ei võta kliente vastu.
+>
+> **Ajutine lahendus** (kui peatükk 8 on veel ees): isesigneeritud sert samade failinimedega. Meiliklient ja Roundcube hoiatavad selle pärast. Hiljem kirjuta failid üle peatüki 8.14 serdiga ja käivita `sudo systemctl restart postfix dovecot`.
+>
+> ```bash
+> sudo openssl req -x509 -newkey rsa:2048 -nodes -days 90 \
+>   -keyout /etc/ssl/private/mail.perenimi.local.key \
+>   -out /etc/ssl/certs/mail.perenimi.local.crt \
+>   -subj "/CN=mail.perenimi.local" -addext "subjectAltName=DNS:mail.perenimi.local"
+> sudo chown root:ssl-cert /etc/ssl/private/mail.perenimi.local.key
+> sudo chmod 640 /etc/ssl/private/mail.perenimi.local.key
+> ```
 
 Postfixis on TLS-i jaoks **kaks seadete komplekti**:
 
