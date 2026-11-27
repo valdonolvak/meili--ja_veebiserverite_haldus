@@ -235,7 +235,7 @@ sudo tail -5 /var/log/roundcube/errors.log
 
 | Logis | Põhjus | Lahendus |
 | --- | --- | --- |
-| `certificate verify failed` / `self-signed certificate` | Dovecotil on **ajutine isesigneeritud sert** (10.4) või Ubuntu ei usalda labori CA-d | tee peatükk 8 (8.8–8.10 ja 8.14) – **õige lahendus**; ajutiselt vt allpool |
+| `Could not connect to ssl://mail.perenimi.local:993: Unknown reason` või `certificate verify failed` / `self-signed certificate` | Dovecotil on **ajutine isesigneeritud sert** (10.4) või Ubuntu ei usalda labori CA-d | tee peatükk 8 (8.8–8.10 ja 8.14) – **õige lahendus**; ajutiselt vt allpool |
 | `Connection refused` … `:143` | `imap_host` on endiselt `localhost:143`, aga port 143 on Dovecotis suletud (10.7) | 12.3: `imap_host = ['ssl://mail.perenimi.local:993']` |
 | `Connection refused` … `:993` | Dovecot ei tööta | `sudo systemctl status dovecot`, `sudo ss -tlnp \| grep 993` |
 | `getaddrinfo failed` / `Name or service not known` | Ubuntu ei leia nime `mail.perenimi.local` | `getent hosts mail.perenimi.local` peab andma `192.168.XXX.20` (2.6, 3.6) |
