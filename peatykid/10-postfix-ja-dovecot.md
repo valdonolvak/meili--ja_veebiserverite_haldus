@@ -157,6 +157,14 @@ hostnamectl       # rida "Static hostname: mail"
 
 Shelli viip (`kasutaja@ubuntusrv:~$`) muutub alles uues sessioonis – logi välja ja uuesti sisse (või käivita `exec bash`).
 
+> **Hoiatus `/var/spool/postfix/etc/hosts and /etc/hosts differ`:** see tuleb, kui muudad `/etc/hosts`-i **pärast** Postfixi paigaldamist. Postfixi teenused (nt `smtpd`) töötavad Ubuntus *chroot*-is ehk „lukustatud kaustas“ `/var/spool/postfix/` ega näe päris `/etc/hosts`-i. Seepärast hoiab Postfix sealsamas oma koopiat (`/var/spool/postfix/etc/hosts`, samuti `resolv.conf`, `services` jt), mis uueneb ainult Postfixi käivitamisel. Lahendus on teha Postfixile restart – siis kopeeritakse failid uuesti:
+> ```bash
+> sudo systemctl restart postfix
+> sudo postfix check                                          # hoiatust ei tohi enam olla
+> diff /etc/hosts /var/spool/postfix/etc/hosts && echo SAMA   # SAMA
+> ```
+> Sama kehtib, kui muudad `/etc/resolv.conf`-i (nt DNS-serveri aadressi): pärast muutmist tee Postfixile restart.
+
 > **Kui Postfix oli juba paigaldatud vana nimega:** pole hullu, sest 10.3 määrab `myhostname = mail.perenimi.local` otse `main.cf`-is. Kontrolli pärast 10.3: `postconf myhostname` → `mail.perenimi.local`.
 
 #### Paigaldus
