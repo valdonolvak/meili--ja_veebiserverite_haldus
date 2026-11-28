@@ -105,6 +105,8 @@ options {
 
 ### 3.5 Tsoonide kirjeldus: named.conf.local
 
+> **Kohatäited:** järgmistes failides (3.4–3.7) on `perenimi` = sinu perekonnanimi ja `XXX` = sinu vneti number. Võid kopeerida näidised muutmata ja asendada kõik korraga `sed`-iga – vt [3.7a](#37a-perenime-ja-vneti-numbri-asendamine-sed-iga).
+
 **Debian:**
 
 ```bash
@@ -192,6 +194,69 @@ $TTL 3600
 ```
 
 Meiliserveri PTR-kirje peab näitama **sama nime, mida Postfix HELO-s ütleb** (`mail.perenimi.local`). Paljud meiliserverid kontrollivad, kas IP → nimi → IP ring sulgub (*FCrDNS, forward-confirmed reverse DNS*).
+
+### 3.7a Perenime ja vneti numbri asendamine `sed`-iga
+
+Juhendi failides on kaks kohatäidet: **`perenimi`** (sinu perekonnanimi, nt `nolvak`) ja **`XXX`** (sinu Proxmoxi vneti number, nt `32`). Need võid kirjutada õigeks kohe failide sisestamisel – või kopeerida näidised muutmata ja asendada kõik korraga käsuga `sed`. Teine viis on kiirem ja ei jäta ühtegi kohta kahe silma vahele.
+
+Kohatäited on **neljas failis** ja **kahe faili nimes**:
+
+| Fail | Mis seal asendub |
+| --- | --- |
+| `/etc/bind/named.conf.options` | `acl labor { … 192.168.XXX.0/24; }` |
+| `/etc/bind/named.conf.local` | tsoonide nimed ja failide teed |
+| `/etc/bind/zones/db.perenimi.local` | domeen ja IP-aadressid – **ka faili nimes** |
+| `/etc/bind/zones/db.192.168.XXX` | domeen – **ka faili nimes** |
+
+**Debian:**
+
+```bash
+# 1. Sinu andmed – muuda need kaks rida!
+PERENIMI=nolvak
+VNET=32
+
+# 2. Vaata enne, kus kohatäited on
+grep -n "perenimi\|XXX" /etc/bind/named.conf.options /etc/bind/named.conf.local /etc/bind/zones/*
+
+# 3. Nimeta tsoonifailid ümber
+sudo mv /etc/bind/zones/db.perenimi.local /etc/bind/zones/db.$PERENIMI.local
+sudo mv /etc/bind/zones/db.192.168.XXX    /etc/bind/zones/db.192.168.$VNET
+
+# 4. Asenda failide sisu (iga fail saab enne muutmist varukoopia .bak)
+sudo sed -i.bak -e "s/perenimi/$PERENIMI/g" -e "s/XXX/$VNET/g" \
+  /etc/bind/named.conf.options \
+  /etc/bind/named.conf.local \
+  /etc/bind/zones/db.$PERENIMI.local \
+  /etc/bind/zones/db.192.168.$VNET
+
+# 5. Kontrolli: see käsk ei tohi enam midagi näidata
+grep -n "perenimi\|XXX" /etc/bind/named.conf.options /etc/bind/named.conf.local \
+  /etc/bind/zones/db.$PERENIMI.local /etc/bind/zones/db.192.168.$VNET
+```
+
+Pärast asendamist näeb näiteks pöördtsooni kirjeldus välja nii:
+
+```text
+zone "32.168.192.in-addr.arpa" {
+    type primary;
+    file "/etc/bind/zones/db.192.168.32";
+};
+```
+
+| Käsu osa | Tähendus |
+| --- | --- |
+| `PERENIMI=nolvak` | **shelli muutuja**. Edaspidi asendab shell `$PERENIMI` väärtusega `nolvak`. Muutuja kehtib ainult selles terminaliaknas – uues aknas määra see uuesti. |
+| `sed` | *stream editor* – loeb faili rida-realt ja muudab teksti reeglite järgi |
+| `-i.bak` | muudab faili **kohapeal** (*in-place*) ja jätab originaalist koopia lõpuga `.bak` |
+| `-e "s/perenimi/$PERENIMI/g"` | asendusreegel `s/otsi/asenda/g`: otsi `perenimi`, asenda väärtusega `nolvak`; `g` = rea **kõik** esinemised, mitte ainult esimene |
+| `"…"` jutumärgid | **topeltjutumärgid** on vajalikud, et shell asendaks `$PERENIMI` väärtusega. Ühekordsete jutumärkidega `'s/perenimi/$PERENIMI/g'` kirjutaks `sed` faili sõna-sõnalt `$PERENIMI`. |
+| `\` rea lõpus | käsk jätkub järgmisel real |
+
+> **Tee asendamine üks kord.** Teisel käivitusel pole enam midagi asendada – see on ohutu, aga kui oled vahepeal faile käsitsi muutnud, vaata `grep`-iga enne üle. Kui midagi läks valesti, taasta originaal: `sudo cp /etc/bind/named.conf.local.bak /etc/bind/named.conf.local` (samamoodi teised `.bak` failid).
+
+> **Edaspidi** (3.8 ja hiljem) kasuta juhendi käskudes oma nimesid. Kui muutujad on samas aknas veel määratud, võid kirjutada ka `sudo named-checkzone $PERENIMI.local /etc/bind/zones/db.$PERENIMI.local` ja `sudo named-checkzone $VNET.168.192.in-addr.arpa /etc/bind/zones/db.192.168.$VNET`.
+
+Sama võttega saad kohandada ka teiste peatükkide seadistusfaile (Apache vhostid, Kea, Postfix), kus on `perenimi` või `XXX`.
 
 ### 3.8 Kontroll ja käivitamine
 
