@@ -132,6 +132,11 @@ zone "XXX.168.192.in-addr.arpa" {
 
 ### 3.6 Edasisuunatud tsoonifail
 
+> **Kuidas seda faili teha (lihtsaim viis):**
+> 1. Ava fail `nano`-ga ja kleebi allolev näidis **muutmata kujul** (koos sõnadega `perenimi` ja `XXX`).
+> 2. Salvesta (`Ctrl+O`, `Enter`) ja välju (`Ctrl+X`).
+> 3. Käivita kohe pärast seda käsud plokist **„Muuda perenimi ja XXX käsurealt“** (näidise all). Need asendavad kohatäited sinu andmetega ja annavad failile õige nime.
+
 **Debian:**
 
 ```bash
@@ -171,11 +176,44 @@ mail    IN  A       192.168.XXX.20
 @       IN  MX  10  mail.perenimi.local.
 ```
 
+#### Muuda perenimi ja XXX käsurealt
+
+Asenda allpool `nolvak` **oma perekonnanimega** ja `32` **oma vneti numbriga** (väikesed tähed, ilma täpitähtedeta).
+
+```bash
+# 1. Asenda faili sees kõik "perenimi" -> nolvak ja "XXX" -> 32
+sudo sed -i 's/perenimi/nolvak/g; s/XXX/32/g' /etc/bind/zones/db.perenimi.local
+
+# 2. Anna failile õige nimi
+sudo mv /etc/bind/zones/db.perenimi.local /etc/bind/zones/db.nolvak.local
+
+# 3. Kontrolli: see käsk ei tohi midagi näidata
+grep -n "perenimi\|XXX" /etc/bind/zones/db.nolvak.local
+
+# 4. Vaata tulemust
+cat /etc/bind/zones/db.nolvak.local
+```
+
+Mida käsk teeb:
+
+| Osa | Tähendus |
+|---|---|
+| `sed -i` | muudab faili kohapeal (*in-place*), ilma `-i`-ta näitaks ainult tulemust ekraanil |
+| `s/perenimi/nolvak/g` | **s**ubstitute: otsi `perenimi`, pane asemele `nolvak`; `g` = kõik esinemised real, mitte ainult esimene |
+| `;` | eraldab kaks asendust ühes käsus |
+| `'…'` | ülakomad hoiavad käsu koos, et kest sellest midagi ei muudaks |
+
+Tulemuses peab olema nt `$ORIGIN nolvak.local.` ja `mail    IN  A       192.168.32.20`.
+
+> **Tahad enne proovida?** Jäta `-i` ära: `sed 's/perenimi/nolvak/g; s/XXX/32/g' /etc/bind/zones/db.perenimi.local` näitab muudetud sisu ekraanil, aga faili ei muuda.
+
 SOA teine väli `admin.perenimi.local.` on administraatori e-post, kus `@` asemel on punkt (`admin@perenimi.local`).
 
 SPF, DKIM ja DMARC TXT-kirjed lisame peatükis 11.
 
 ### 3.7 Pöördtsoonifail
+
+> Tee sama moodi nagu 3.6: kleebi näidis muutmata kujul, salvesta ja käivita siis näidise all olevad `sed`-käsud.
 
 **Debian:**
 
@@ -192,6 +230,24 @@ $TTL 3600
 10      IN  PTR     debian.perenimi.local.
 20      IN  PTR     mail.perenimi.local.
 ```
+
+#### Muuda perenimi ja XXX käsurealt
+
+Asenda `nolvak` oma perekonnanimega ja `32` oma vneti numbriga:
+
+```bash
+sudo sed -i 's/perenimi/nolvak/g; s/XXX/32/g' /etc/bind/zones/db.192.168.XXX
+sudo mv /etc/bind/zones/db.192.168.XXX /etc/bind/zones/db.192.168.32
+grep -n "perenimi\|XXX" /etc/bind/zones/db.192.168.32     # ei tohi midagi näidata
+cat /etc/bind/zones/db.192.168.32
+```
+
+> **Ära unusta `named.conf.local`-i!** Seal (3.5) on samuti `perenimi` ja `XXX` ning failinimed peavad klappima äsja ümbernimetatud failidega:
+> ```bash
+> sudo sed -i 's/perenimi/nolvak/g; s/XXX/32/g' /etc/bind/named.conf.local
+> grep -n "perenimi\|XXX" /etc/bind/named.conf.local      # ei tohi midagi näidata
+> ```
+> Kui tegid failid 3.6 ja 3.7 juures juba korda, võid 3.7a vahele jätta – see teeb sama asja kõigis failides korraga.
 
 Meiliserveri PTR-kirje peab näitama **sama nime, mida Postfix HELO-s ütleb** (`mail.perenimi.local`). Paljud meiliserverid kontrollivad, kas IP → nimi → IP ring sulgub (*FCrDNS, forward-confirmed reverse DNS*).
 
