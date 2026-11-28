@@ -82,7 +82,7 @@ QUIT
 | --- | --- | --- | --- |
 | MX | `perenimi.local` | `10 mail.perenimi.local.` | kuhu saata `@perenimi.local` kirjad |
 | A | `mail.perenimi.local` | `192.168.XXX.20` | MX-i nime IP |
-| PTR | `30.XXX.168.192.in-addr.arpa` | `mail.perenimi.local.` | IP → nimi; peab ühtima HELO-ga |
+| PTR | `20.XXX.168.192.in-addr.arpa` | `mail.perenimi.local.` | IP → nimi; peab ühtima HELO-ga |
 | TXT (SPF) | `perenimi.local` | `v=spf1 mx -all` | millised IP-d tohivad selle domeeni nimel saata |
 | TXT (DKIM) | `s1._domainkey.perenimi.local` | `v=DKIM1; k=rsa; p=MIIB…` | avalik võti allkirjade kontrolliks |
 | TXT (DMARC) | `_dmarc.perenimi.local` | `v=DMARC1; p=quarantine; …` | mida teha, kui SPF/DKIM ei klapi |
