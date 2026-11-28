@@ -99,6 +99,13 @@ sudo php -l /etc/roundcube/config.inc.php      # No syntax errors detected
 
 > **Miks `mail.perenimi.local`, mitte `localhost`?** Roundcube kontrollib TLS-ühenduse serti nagu brauser: nimi peab olema SAN-is ja CA usaldatud. Ubuntu usaldab labori CA-d (8.14), seega ühendus valideerub. Kui CA pole paigaldatud, on `errors.log`-is `certificate verify failed`.
 
+> **Kas peatükk 8 on tehtud? Kontrolli kohe, enne kui Windowsist proovid.**
+> ```bash
+> openssl x509 -in /etc/ssl/certs/mail.perenimi.local.crt -noout -subject -issuer
+> ```
+> - `issuer=CN = Perenimi Labori CA` (vms CA nimi) → sert on CA allkirjaga, kõik korras, mine edasi.
+> - `issuer=CN = mail.perenimi.local` ehk **`issuer` = `subject`** → see on 10.4 **ajutine isesigneeritud sert**. Sellega ei saa Roundcube sisse logida (logis `Unknown reason`). Lisa kohe faili lõppu **ajutise lahenduse** read – vt 12.7 „Viga: Unknown reason – Dovecoti sert on isesigneeritud“.
+
 | Seade | Mida teeb |
 | --- | --- |
 | `imap_host` | kuhu ja kuidas Roundcube IMAP-iga ühendub. `ssl://` = TLS kohe (993) |
@@ -312,7 +319,7 @@ in /usr/share/roundcube/program/lib/Roundcube/rcube_imap.php on line 211
 | Rea lõpus | Mis on valesti | Kuhu vaadata |
 | --- | --- | --- |
 | `getaddrinfo … failed: Name or service not known` | **nimelahendus** – Ubuntu ei leia `mail.perenimi.local`-i | allpool „Nimelahenduse viga“ |
-| `Unknown reason`, `certificate verify failed`, `self-signed certificate` | **sert** – Ubuntu ei usalda Dovecoti serti | allpool „Ei õnnestunud IMAP serveriga ühendust luua“ |
+| `Unknown reason`, `certificate verify failed`, `self-signed certificate` | **sert** – Ubuntu ei usalda Dovecoti serti (sageli 10.4 ajutine sert) | allpool „Viga: Unknown reason“ |
 | `Connection refused` | Dovecot ei kuula seda porti (ei tööta või vale port) | allpool „Ei õnnestunud IMAP serveriga ühendust luua“ |
 | `Connection timed out` | tulemüür või vale IP | `sudo ufw status`, `getent hosts mail.perenimi.local` |
 | `AUTHENTICATIONFAILED` / `Authentication failed` | ühendus **töötab**, vale on kasutajanimi või parool | `sudo doveadm auth test mari`, vajadusel `sudo passwd mari` |
@@ -400,6 +407,90 @@ sudo systemctl restart postfix             # muidu: "/etc/hosts and /var/spool/p
 
 > **Ära „paranda“ seda nii, et kirjutad 12.3-s `imap_host` väärtuseks `localhost` või IP-aadressi.** Nimelahenduse viga kaob, aga kohe tuleb uus: sert on tehtud nimele `mail.perenimi.local`, mitte `localhost`-ile, ja TLS-kontroll ebaõnnestub (`Unknown reason`). Paranda nimelahendus, mitte Roundcube'i seadistus.
 
+#### Viga: `Unknown reason` – Dovecoti sert on isesigneeritud
+
+See on kõige sagedasem viga, kui peatükk 8 (labori CA) on tegemata ja Ubuntus on 10.4 **ajutine sert**. Näide päris laborist:
+
+```text
+[28-Nov-2026 09:37:33 +0000]: <4j4l0f07> IMAP Error: Login failed for mari@lehtpuu.local
+against mail.lehtpuu.local from 192.168.18.30. Could not connect to ssl://mail.lehtpuu.local:993:
+Unknown reason in /usr/share/roundcube/program/lib/Roundcube/rcube_imap.php on line 211
+```
+
+**Mida see tähendab?** Nimelahendus töötab (`getaddrinfo` viga pole) ja Dovecot vastab pordil 993. Aga TLS-ühenduse loomisel kontrollib Roundcube (PHP) Dovecoti serti **nagu brauser**: kes on serdi allkirjastanud ja kas see allkirjastaja on Ubuntu usaldusloendis. Isesigneeritud serti pole keegi usaldusväärne allkirjastanud, seega PHP katkestab ühenduse. Põhjust PHP täpsemalt ei ütle, sellepärast `Unknown reason`. **Parool pole selles süüdi** – sisselogimiseni ei jõutudki.
+
+**1. Kontrolli serti Ubuntus:**
+
+```bash
+openssl x509 -in /etc/ssl/certs/mail.perenimi.local.crt -noout -subject -issuer
+```
+
+```text
+subject=CN = mail.perenimi.local
+issuer=CN = mail.perenimi.local      <- issuer = subject: isesigneeritud!
+```
+
+Sama näitab ühenduse test – see teeb täpselt seda, mida Roundcube:
+
+```bash
+openssl s_client -connect mail.perenimi.local:993 -verify_hostname mail.perenimi.local </dev/null 2>/dev/null | grep "Verify return"
+# Verify return code: 18 (self-signed certificate)
+```
+
+| `Verify return code` | Põhjus | Lahendus |
+| --- | --- | --- |
+| `0 (ok)` | sert on korras – viga on mujal | vaata uuesti `errors.log`-i ja tabelit eespool |
+| `18 (self-signed certificate)` | ajutine sert (10.4) | **ajutine lahendus allpool** või peatükk 8 |
+| `20` / `21 (unable to get local issuer certificate)` | sert on CA oma, aga Ubuntu ei usalda CA-d | 8.14: CA sert kausta `/usr/local/share/ca-certificates/` ja `sudo update-ca-certificates --fresh` |
+| `62 (hostname mismatch)` | serdi nimi (SAN) ei ole `mail.perenimi.local` | tee sert õige nimega uuesti (8.9) |
+
+> **`systemctl reload postfix dovecot` ei aita.** Teenused laadivad uuesti **sama** serdi. Muuta tuleb kas serti (peatükk 8) või seda, kas Roundcube serti kontrollib (ajutine lahendus).
+
+**2. Ajutine lahendus** – Roundcube ei kontrolli Dovecoti ja Postfixi serti:
+
+```bash
+sudo nano /etc/roundcube/config.inc.php
+```
+
+Lisa faili **päris lõppu** (pärast kõiki teisi `$config` ridu):
+
+```php
+// AJUTINE: isesigneeritud sert (peatükk 8 tegemata). Kustuta pärast peatükki 8.14!
+$config['imap_conn_options'] = [
+    'ssl' => [
+        'verify_peer'      => false,
+        'verify_peer_name' => false,
+    ],
+];
+$config['smtp_conn_options'] = [
+    'ssl' => [
+        'verify_peer'      => false,
+        'verify_peer_name' => false,
+    ],
+];
+```
+
+```bash
+sudo php -l /etc/roundcube/config.inc.php                   # No syntax errors detected
+grep -c "'verify_peer' " /etc/roundcube/config.inc.php      # 2
+```
+
+Muutus kehtib kohe, Apache'it pole vaja taaskäivitada. Logi Windowsis uuesti sisse kasutajaga **`mari`** või **`mari@perenimi.local`** – oma perenimega, mitte juhendi kohatäitega!
+
+**3. Kontrolli logi:**
+
+```bash
+sudo tail -2 /var/log/roundcube/errors.log
+```
+
+- uut rida pole → sisselogimine **õnnestus**;
+- `AUTHENTICATIONFAILED` → ühendus töötab, vale on parool: `sudo doveadm auth test mari`;
+- endiselt `Unknown reason` → read läksid vale faili või on kirjaviga: `grep -n conn_options /etc/roundcube/config.inc.php`.
+
+Ühendus jääb krüpteerituks, aga Roundcube ei kontrolli enam, **kellega** ta räägib. Laboris, kus Roundcube ja Dovecot on samas masinas, on see talutav, tootmises mitte kunagi.
+
+**4. Pärast peatükki 8 kustuta need read.** Kui sert on labori CA allkirjaga ja `openssl verify /etc/ssl/certs/mail.perenimi.local.crt` annab `OK`, eemalda faili lõpust kogu `AJUTINE` plokk ja kontrolli, et sisselogimine töötab ka nii.
+
 #### Kui sisselogimisel tuleb „Ei õnnestunud IMAP serveriga ühendust luua“
 
 Roundcube ei jõudnud Dovecotini või ei usaldanud selle serti. Parool pole siin süüdi – vale parooli korral oleks teade „Sisselogimine ebaõnnestus“. Vaata kõigepealt, mida Roundcube logis ütleb:
@@ -439,8 +530,18 @@ openssl s_client -connect mail.perenimi.local:993 -verify_hostname mail.perenimi
 
    ```php
    // AJUTINE: isesigneeritud sert (peatükk 8 tegemata). Kustuta pärast peatükki 8.14!
-   $config['imap_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
-   $config['smtp_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
+   $config['imap_conn_options'] = [
+       'ssl' => [
+           'verify_peer'      => false,
+           'verify_peer_name' => false,
+       ],
+   ];
+   $config['smtp_conn_options'] = [
+       'ssl' => [
+           'verify_peer'      => false,
+           'verify_peer_name' => false,
+       ],
+   ];
    ```
 
 3. Kontrolli, et PHP süntaks on korras:
@@ -456,7 +557,7 @@ openssl s_client -connect mail.perenimi.local:993 -verify_hostname mail.perenimi
 | Logis nüüd | Tähendus | Mida teha |
 | --- | --- | --- |
 | `Login failed … AUTHENTICATIONFAILED` | ühendus **töötab**, vale on parool | `sudo doveadm auth test mari` – kas Dovecot võtab parooli vastu; vajadusel `sudo passwd mari` |
-| endiselt `Could not connect … Unknown reason` | read jäid lisamata või läksid vale faili | `grep conn_options /etc/roundcube/config.inc.php` peab näitama kahte rida |
+| endiselt `Could not connect … Unknown reason` | read jäid lisamata või läksid vale faili | `grep -n conn_options /etc/roundcube/config.inc.php` peab näitama kahte rida |
 | `Connection refused` | Dovecot ei tööta | `sudo systemctl status dovecot` |
 
 Ühendus on endiselt krüpteeritud, aga Roundcube ei kontrolli enam, **kellega** ta räägib – sama olukord nagu brauseris „jätka ikkagi“ (8.15). Ubuntu sees, kus Roundcube ja Dovecot on samas masinas, on see laboris talutav, kuid tootmises mitte kunagi. **Kui peatükk 8 on tehtud, kustuta need kolm rida** – siis kontrollib Roundcube serti jälle.
