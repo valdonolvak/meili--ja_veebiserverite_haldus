@@ -154,6 +154,7 @@ sudo nano /etc/hosts
 
 ```bash
 sudo hostnamectl set-hostname mail
+sudo nano /etc/hosts
 ```
 
 ```text
@@ -161,7 +162,7 @@ sudo hostnamectl set-hostname mail
 192.168.XXX.20     mail.perenimi.local mail
 ```
 
-Kontroll: `hostname` → lühinimi, `hostname -f` → FQDN. Debianis on failis vaikimisi rida `127.0.1.1 vana-nimi` – kustuta see, muidu `hostname -f` annab vale nime.
+Kontroll: `hostname` → lühinimi, `hostname -f` → FQDN. Debianis ja Ubuntus on failis vaikimisi rida `127.0.1.1 vana-nimi` – kustuta see, muidu `hostname -f` annab vale nime. Ubuntu täpsem juhend (ka `sed`-iga ja cloud-init puhul) on peatükis 10.2.
 
 > **Miks see oluline on?** Postfix kasutab FQDN-i oma tervitusreal (`220 mail.perenimi.local ESMTP`) ja HELO-s. Vale FQDN = teised serverid lükkavad kirjad tagasi.
 

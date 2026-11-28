@@ -10,7 +10,7 @@ Selles peatükis ehitame Ubuntu masinasse töötava meiliserveri: **Postfix** v�
 >
 > | Vaja | Peatükk | Kontroll Ubuntus |
 > | --- | --- | --- |
-> | Hostinimi `mail.perenimi.local` | 2.6 | `hostname -f` → `mail.perenimi.local` |
+> | Hostinimi `mail.perenimi.local` | 2.6 (juhend ka siin: **10.2 alguses**) | `hostname -f` → `mail.perenimi.local` |
 > | DNS: `mail` A-kirje, MX-kirje ja PTR-kirje | 3.6–3.7 | `dig +short perenimi.local MX` → `10 mail.perenimi.local.` |
 > | **Meiliserveri sert ja võti** (teeb Debiani labori CA, paigaldatakse Ubuntusse) | **8.9 ja 8.14** | `ls -l /etc/ssl/certs/mail.perenimi.local.crt /etc/ssl/private/mail.perenimi.local.key` |
 > | Ubuntu usaldab labori CA-d | 8.14 | `openssl verify /etc/ssl/certs/mail.perenimi.local.crt` → `OK` |
@@ -38,7 +38,7 @@ Peatüki sammud ja see, mida iga samm tõestab:
 
 | Samm | Mida teeme | Kuidas kontrollime |
 | --- | --- | --- |
-| 10.2 | Paigaldame Postfixi ja Dovecoti | `systemctl status postfix dovecot`, port 25 kuulab |
+| 10.2 | Paneme hostinimeks `mail`, paigaldame Postfixi ja Dovecoti | `systemctl status postfix dovecot`, port 25 kuulab |
 | 10.3 | Ütleme Postfixile, kes ta on ja milliste domeenide post talle kuulub | `postconf -n` |
 | 10.4 | Lülitame sisse krüpteerimise | `openssl s_client -starttls smtp` näitab serti |
 | 10.5 | Määrame, kes tohib mida saata | `postmap -q` vastab õigesti |
@@ -92,6 +92,74 @@ Pärast muudatust: `sudo postfix check` (süntaks) ja `sudo systemctl reload pos
 **Otsingutabelid (*lookup tables*).** Paljud Postfixi seaded ei ole üks väärtus, vaid **tabel**: „võti → väärtus“. Tabeli tüüp kirjutatakse ette: `hash:/etc/postfix/fail` (tekstifail, millest `postmap` teeb kiire andmebaasi), `regexp:/etc/postfix/fail` (regulaaravaldised), `mysql:/etc/postfix/fail.cf` (päring andmebaasist, Osa III). Tabelit saab käsurealt küsida: `postmap -q võti tüüp:fail`.
 
 ### 10.2 Paigaldus
+
+#### Enne paigaldust: hostinimi `mail`
+
+Postfix võtab paigaldamisel serveri nime hostinimest ning see nimi kõlab tervitusreal ja HELO-s. Seepärast pane Ubuntu nimi paika **enne** `apt install`-i. Kui tegid seda juba peatükis 2.6, tee ainult allolev kontroll.
+
+**1. Vaata, mis nimi praegu on:**
+
+```bash
+hostname        # lühinimi, nt ubuntusrv
+hostname -f     # täisnimi (FQDN)
+```
+
+Kui `hostname` näitab `mail` ja `hostname -f` näitab `mail.perenimi.local`, on kõik korras – mine edasi punkti **„Paigaldus“**.
+
+**2. Muuda lühinimi:**
+
+```bash
+sudo hostnamectl set-hostname mail
+```
+
+`hostnamectl` kirjutab nime faili `/etc/hostname` ja muudab selle kohe kehtivaks, taaskäivitust pole vaja.
+
+**3. Paranda `/etc/hosts`** – sellest failist leiab `hostname -f` täisnime:
+
+```bash
+sudo nano /etc/hosts
+```
+
+Faili algus peab olema selline (asenda `perenimi` ja `XXX`):
+
+```text
+127.0.0.1       localhost
+192.168.XXX.20  mail.perenimi.local mail
+```
+
+Ubuntus on failis vaikimisi rida `127.0.1.1 vana-nimi` (nt `127.0.1.1 ubuntusrv`). **Kustuta see rida** või pane see `#`-iga kommentaariks – muidu leiab süsteem vana nime ja `hostname -f` annab vale vastuse. IPv6 read (`::1 …`, `ff02::1 …`) jäävad alles.
+
+Sama käsurealt, ilma `nano`-ta (asenda `nolvak` ja `32` enda omadega):
+
+```bash
+sudo sed -i '/^127\.0\.1\.1/d' /etc/hosts                                   # kustuta vana 127.0.1.1 rida
+echo "192.168.32.20  mail.nolvak.local mail" | sudo tee -a /etc/hosts         # lisa uus rida
+```
+
+> Lisa rida ainult **üks kord**. Kontrolli `cat /etc/hosts` – kui `mail.…` rida on kaks korda, kustuta üks `nano`-ga.
+
+**4. Kui Ubuntu on tehtud *cloud-init* tõmmisest** (Proxmoxi pilve-tõmmis), võib cloud-init taaskäivitusel nime ja `/etc/hosts`-i tagasi kirjutada. Kontrolli ja keela:
+
+```bash
+grep -E 'preserve_hostname|manage_etc_hosts' /etc/cloud/cloud.cfg 2>/dev/null
+sudo sed -i 's/^preserve_hostname: false/preserve_hostname: true/' /etc/cloud/cloud.cfg 2>/dev/null
+```
+
+Kui faili `/etc/cloud/cloud.cfg` pole, ei ole cloud-init paigaldatud ja seda sammu pole vaja.
+
+**5. Kontroll:**
+
+```bash
+hostname          # mail
+hostname -f       # mail.perenimi.local
+hostnamectl       # rida "Static hostname: mail"
+```
+
+Shelli viip (`kasutaja@ubuntusrv:~$`) muutub alles uues sessioonis – logi välja ja uuesti sisse (või käivita `exec bash`).
+
+> **Kui Postfix oli juba paigaldatud vana nimega:** pole hullu, sest 10.3 määrab `myhostname = mail.perenimi.local` otse `main.cf`-is. Kontrolli pärast 10.3: `postconf myhostname` → `mail.perenimi.local`.
+
+#### Paigaldus
 
 **Ubuntu:**
 
