@@ -175,6 +175,52 @@ sudo systemctl reload apache2
 
 Roundcube 1.6 hoiab veebis nähtavaid faile kaustas `public_html` – seadistus, logid ja ajutised failid jäävad veebist väljapoole. `Require all denied` plokid on lisakaitse.
 
+#### Tulemüür: pordid 80 ja 443
+
+Ubuntu tulemüür (`ufw`) lubab peatüki 10.9 järel ainult meiliporte (22, 25, 465, 587, 993). Veebiserveri pordid tuleb eraldi avada, muidu jääb Windowsi brauser `https://mail.perenimi.local` avamisel ootama ja lõpuks annab vea *„Saidile ei saa ühendust“* (ERR_CONNECTION_TIMED_OUT).
+
+**Ubuntu:**
+
+```bash
+sudo ufw status                 # vaata, mis praegu lubatud on
+sudo ufw allow 80/tcp           # HTTP – ainult suunab HTTPS-ile
+sudo ufw allow 443/tcp          # HTTPS – Roundcube
+sudo ufw status verbose
+```
+
+Oodatav väljund (lühendatult):
+
+```text
+Status: active
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere
+25/tcp                     ALLOW IN    Anywhere
+587/tcp                    ALLOW IN    Anywhere
+465/tcp                    ALLOW IN    Anywhere
+993/tcp                    ALLOW IN    Anywhere
+80/tcp                     ALLOW IN    Anywhere
+443/tcp                    ALLOW IN    Anywhere
+```
+
+| Port | Milleks | Miks avatud |
+| --- | --- | --- |
+| 80 | HTTP | Kui kasutaja kirjutab brauserisse ainult `mail.perenimi.local`, proovib brauser esmalt porti 80. Apache vastab `301` ja suunab HTTPS-ile. Kui 80 on kinni, ei jõua kasutaja suunamiseni. |
+| 443 | HTTPS | Roundcube ise: sisselogimine, kirjade lugemine ja saatmine – kõik TLS-iga. |
+
+> **Märkused:**
+> - Sama tulemuse annab `sudo ufw allow 'Apache Full'` (Apache'i paigaldus lisab rakenduseprofiili, mis avab 80 ja 443 korraga). Profiile näeb käsuga `sudo ufw app list`.
+> - Kui `ufw status` näitab `Status: inactive`, on tulemüür välja lülitatud ja pordid on niigi lahti. Enne sisselülitamist (`sudo ufw enable`) **luba kindlasti SSH**: `sudo ufw allow 22/tcp` – muidu kaotad SSH-ühenduse.
+> - Roundcube ise ühendub IMAP-i (993) ja SMTP-ga (587) **samas masinas** (`localhost`) – nende jaoks uusi reegleid vaja ei ole.
+> - Kui tegid peatüki 11.9 juba enne, on 80 ja 443 seal lahti tehtud; `ufw` ütleb siis `Skipping adding existing rule`.
+
+Kontroll **Windowsist** (PowerShell):
+
+```powershell
+Test-NetConnection mail.perenimi.local -Port 443    # TcpTestSucceeded : True
+Test-NetConnection mail.perenimi.local -Port 80     # TcpTestSucceeded : True
+```
+
 ### 12.5 Manuste suurus
 
 PHP lubab vaikimisi üles laadida 2 MB faili. Postfix lubab 25 MB kirja (10.3); manus kasvab kodeerimisel ~37%, seega sobib ~18 MB manus.
@@ -207,6 +253,7 @@ curl -s https://mail.perenimi.local/ | grep -o "<title>[^<]*"
 
 1. Windowsi klient on saanud DHCP-st aadressi ja nimeserveri `192.168.XXX.10` (peatükk 4) ja labori CA on usaldatud (8.7).
 2. Ava **`https://mail.perenimi.local`** – lukk, hoiatust pole.
+   Kui leht ei avane üldse ja brauser jääb ootama (*ERR_CONNECTION_TIMED_OUT*), on Ubuntu tulemüüris pordid 80/443 kinni – vt 12.4 „Tulemüür: pordid 80 ja 443“.
 3. Logi sisse: kasutaja **`mari`** (või `mari@perenimi.local`) ja Ubuntu kasutaja parool.
 4. **Koosta kiri** → saaja `jaan@perenimi.local` → *Saada*.
 5. Logi välja, logi sisse kui `jaan` – kiri on postkastis. Vasta sellele.
