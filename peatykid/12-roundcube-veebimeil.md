@@ -104,7 +104,7 @@ sudo php -l /etc/roundcube/config.inc.php      # No syntax errors detected
 > openssl x509 -in /etc/ssl/certs/mail.perenimi.local.crt -noout -subject -issuer
 > ```
 > - `issuer=CN = Perenimi Labori CA` (vms CA nimi) → sert on CA allkirjaga, kõik korras, mine edasi.
-> - `issuer=CN = mail.perenimi.local` ehk **`issuer` = `subject`** → see on 10.4 **ajutine isesigneeritud sert**. Sellega ei saa Roundcube sisse logida (logis `Unknown reason`). Lisa kohe faili lõppu **ajutise lahenduse** read – vt 12.7 „Viga: Unknown reason – Dovecoti sert on isesigneeritud“.
+> - `issuer=CN = mail.perenimi.local` ehk **`issuer` = `subject`** → see on 10.4 **ajutine isesigneeritud sert**. Sellega ei saa Roundcube sisse logida (logis `Unknown reason`). Lisa kohe faili lõppu **ajutise lahenduse** read – vt 12.10.4.
 
 | Seade | Mida teeb |
 | --- | --- |
@@ -260,7 +260,7 @@ curl -s https://mail.perenimi.local/ | grep -o "<title>[^<]*"
 
 1. Windowsi klient on saanud DHCP-st aadressi ja nimeserveri `192.168.XXX.10` (peatükk 4) ja labori CA on usaldatud (8.7).
 2. Ava **`https://mail.perenimi.local`** – lukk, hoiatust pole.
-   Kui leht ei avane üldse ja brauser jääb ootama (*ERR_CONNECTION_TIMED_OUT*), on Ubuntu tulemüüris pordid 80/443 kinni – vt 12.4 „Tulemüür: pordid 80 ja 443“.
+   Kui leht ei avane üldse ja brauser jääb ootama (*ERR_CONNECTION_TIMED_OUT*), on Ubuntu tulemüüris pordid 80/443 kinni – vt 12.4 „Tulemüür: pordid 80 ja 443“ ja 12.10.2.
 3. Logi sisse: kasutaja **`mari`** (või `mari@perenimi.local`) ja Ubuntu kasutaja parool.
 4. **Koosta kiri** → saaja `jaan@perenimi.local` → *Saada*.
 5. Logi välja, logi sisse kui `jaan` – kiri on postkastis. Vasta sellele.
@@ -277,7 +277,42 @@ postfix/lmtp[…]: …: to=<jaan@perenimi.local>, relay=mail.perenimi.local[priv
 
 Pane tähele: Postfixi jaoks on klient **Ubuntu ise** (Roundcube), mitte Windows – Windows räägib ainult HTTPS-i Apache'iga.
 
-#### Kui sisselogimine ei õnnestu – vaata kõigepealt Roundcube'i vealogi
+> **Kui midagi ei tööta** (leht ei avane, sisselogimine või saatmine ebaõnnestub) – vaata peatüki lõpus jaotist **[12.10 Tõrkeotsing](#1210-tõrkeotsing)**.
+
+### 12.8 Thunderbird (valikuline)
+
+Thunderbirdi või Outlooki saab samale postkastile seadistada käsitsi:
+
+| | Server | Port | Turvalisus | Autentimine | Kasutaja |
+| --- | --- | --- | --- | --- | --- |
+| Sissetulev (IMAP) | `mail.perenimi.local` | 993 | SSL/TLS | tavaline parool | `mari` |
+| Väljaminev (SMTP) | `mail.perenimi.local` | 587 | STARTTLS | tavaline parool | `mari` |
+
+Saada kiri Thunderbirdist ja ava see Roundcube'is – mõlemad näevad sama postkasti, sest kirjad on serveris (IMAP).
+
+### 12.9 Turvalisus
+
+- **fail2ban** `roundcube-auth` vangla (11.8) – lülita see nüüd sisse (`enabled = true`), kontrolli `sudo fail2ban-client status roundcube-auth`.
+- `errors.log` peab kuuluma `www-data`-le. Proovi valet parooli ja vaata: `sudo tail -1 /var/log/roundcube/errors.log` → `IMAP Error: Login failed for mari@perenimi.local … from 192.168.XXX.50`.
+- Uuenda Roundcube'i regulaarselt (`apt upgrade`) – veebimeil on internetis üks enim rünnatud rakendusi.
+
+### 12.10 Tõrkeotsing
+
+Siin on koos kõik tüüpilised vead, mis Roundcube'iga laboris ette tulevad. **Alusta alati vealogist (12.10.1)** – brauseri teade on lühike, tegelik põhjus on logis. Seejärel vali sümptomi järgi õige alajaotis.
+
+| Mida näed | Tõenäoline põhjus | Vaata |
+| --- | --- | --- |
+| Brauser jääb ootama, *ERR_CONNECTION_TIMED_OUT* | Ubuntu tulemüür, vale IP | 12.10.2 |
+| *Saiti ei leitud* / *DNS_PROBE_FINISHED_NXDOMAIN* | Windows ei leia nime | 12.10.2 |
+| Avaneb Apache'i vaikeleht või vale sait | virtuaalhost pole sisse lülitatud | 12.10.2 |
+| Brauser hoiatab serdi eest | Windows ei usalda labori CA-d | 12.10.2 |
+| „Ei õnnestunud IMAP serveriga ühendust luua“, logis `getaddrinfo … Name or service not known` | **Ubuntu** ei leia nime `mail.perenimi.local` | 12.10.3 |
+| „Ei õnnestunud IMAP serveriga ühendust luua“, logis `Unknown reason` | isesigneeritud (ajutine) sert | 12.10.4 |
+| „Ei õnnestunud IMAP serveriga ühendust luua“, logis `Connection refused` | Dovecot ei tööta või vale port | 12.10.5 |
+| „Sisselogimine ebaõnnestus“, logis `AUTHENTICATIONFAILED` | vale kasutajanimi või parool | 12.10.6 |
+| Kirja saatmisel „SMTP viga“ | Roundcube ei saa Postfixiga ühendust või sisse | 12.10.7 |
+
+#### 12.10.1 Kõigepealt: Roundcube'i vealogi
 
 Brauseris näitab Roundcube ainult lühikest teadet („Sisselogimine ebaõnnestus“ või „Ei õnnestunud IMAP serveriga ühendust luua“). **Tegelik põhjus on alati kirjas Ubuntu failis `/var/log/roundcube/errors.log`.** Ära hakka seadistust huupi muutma – loe enne logi.
 
@@ -318,12 +353,12 @@ in /usr/share/roundcube/program/lib/Roundcube/rcube_imap.php on line 211
 
 | Rea lõpus | Mis on valesti | Kuhu vaadata |
 | --- | --- | --- |
-| `getaddrinfo … failed: Name or service not known` | **nimelahendus** – Ubuntu ei leia `mail.perenimi.local`-i | allpool „Nimelahenduse viga“ |
-| `Unknown reason`, `certificate verify failed`, `self-signed certificate` | **sert** – Ubuntu ei usalda Dovecoti serti (sageli 10.4 ajutine sert) | allpool „Viga: Unknown reason“ |
-| `Connection refused` | Dovecot ei kuula seda porti (ei tööta või vale port) | allpool „Ei õnnestunud IMAP serveriga ühendust luua“ |
-| `Connection timed out` | tulemüür või vale IP | `sudo ufw status`, `getent hosts mail.perenimi.local` |
-| `AUTHENTICATIONFAILED` / `Authentication failed` | ühendus **töötab**, vale on kasutajanimi või parool | `sudo doveadm auth test mari`, vajadusel `sudo passwd mari` |
-| `SMTP Error … (530/535)` (kirja saatmisel) | Roundcube ei saa Postfixi pordil 587 sisse logida | 12.3 `smtp_host`, `smtp_user`, `smtp_pass` |
+| `getaddrinfo … failed: Name or service not known` | **nimelahendus** – Ubuntu ei leia `mail.perenimi.local`-i | 12.10.3 |
+| `Unknown reason`, `certificate verify failed`, `self-signed certificate` | **sert** – Ubuntu ei usalda Dovecoti serti (sageli 10.4 ajutine sert) | 12.10.4 |
+| `Connection refused` | Dovecot ei kuula seda porti (ei tööta või vale port) | 12.10.5 |
+| `Connection timed out` | tulemüür või vale IP | `sudo ufw status` (12.4), `getent hosts mail.perenimi.local` (12.10.3) |
+| `AUTHENTICATIONFAILED` / `Authentication failed` | ühendus **töötab**, vale on kasutajanimi või parool | 12.10.6 |
+| `SMTP Error … (530/535)` (kirja saatmisel) | Roundcube ei saa Postfixi pordil 587 sisse logida | 12.10.7 |
 
 > **Kui `errors.log` on tühi või puudub**, vaata Apache'i ja Dovecoti logi:
 > ```bash
@@ -333,7 +368,25 @@ in /usr/share/roundcube/program/lib/Roundcube/rcube_imap.php on line 211
 > ```
 > Kui Dovecoti logis pole sel ajal **ühtegi** rida, ei jõudnud Roundcube Dovecotini üldse (nimi, sert, port või tulemüür). Kui seal on `auth failed`, on viga paroolis.
 
-#### Nimelahenduse viga: `getaddrinfo … Name or service not known`
+#### 12.10.2 Leht ei avane brauseris
+
+Siin pole Roundcube veel mängus – viga on Windowsi ja Apache'i vahel.
+
+**Windowsis (PowerShell):**
+
+```powershell
+Resolve-DnsName mail.perenimi.local                 # peab andma 192.168.XXX.20
+Test-NetConnection mail.perenimi.local -Port 443    # TcpTestSucceeded : True
+```
+
+| Tulemus | Põhjus | Lahendus |
+| --- | --- | --- |
+| `Resolve-DnsName` annab vea | Windowsi DNS-server ei ole Debian (`192.168.XXX.10`) või BIND-is pole `mail` kirjet | `ipconfig /all` → *DNS Servers*; DHCP valik 6 (peatükk 4); tsoonifail (peatükk 3); siis `ipconfig /flushdns` |
+| `TcpTestSucceeded : False` | Ubuntu tulemüür ei luba porti 443 või Apache ei tööta | `sudo ufw allow 80/tcp`, `sudo ufw allow 443/tcp` (12.4), `sudo systemctl status apache2` |
+| Avaneb *Apache2 Ubuntu Default Page* | `mail.perenimi.local` virtuaalhost on sisse lülitamata | `sudo a2ensite mail.perenimi.local`, `sudo apache2ctl -S`, `sudo systemctl reload apache2` (12.4) |
+| Brauser: *Teie ühendus pole privaatne* | Windows ei usalda labori CA-d või sert on ajutine | peatükk 8.7 (CA Windowsi), 8.9–8.10 (Apache'i sert) |
+
+#### 12.10.3 Nimelahenduse viga: `getaddrinfo … Name or service not known`
 
 Roundcube ühendub aadressile `ssl://mail.perenimi.local:993`. Selleks peab **Ubuntu ise** teadma, mis IP-aadress sellel nimel on. Nime otsitakse selles järjekorras:
 
@@ -407,7 +460,7 @@ sudo systemctl restart postfix             # muidu: "/etc/hosts and /var/spool/p
 
 > **Ära „paranda“ seda nii, et kirjutad 12.3-s `imap_host` väärtuseks `localhost` või IP-aadressi.** Nimelahenduse viga kaob, aga kohe tuleb uus: sert on tehtud nimele `mail.perenimi.local`, mitte `localhost`-ile, ja TLS-kontroll ebaõnnestub (`Unknown reason`). Paranda nimelahendus, mitte Roundcube'i seadistus.
 
-#### Viga: `Unknown reason` – Dovecoti sert on isesigneeritud
+#### 12.10.4 Viga: `Unknown reason` – Dovecoti sert on isesigneeritud
 
 See on kõige sagedasem viga, kui peatükk 8 (labori CA) on tegemata ja Ubuntus on 10.4 **ajutine sert**. Näide päris laborist:
 
@@ -439,8 +492,8 @@ openssl s_client -connect mail.perenimi.local:993 -verify_hostname mail.perenimi
 
 | `Verify return code` | Põhjus | Lahendus |
 | --- | --- | --- |
-| `0 (ok)` | sert on korras – viga on mujal | vaata uuesti `errors.log`-i ja tabelit eespool |
-| `18 (self-signed certificate)` | ajutine sert (10.4) | **ajutine lahendus allpool** või peatükk 8 |
+| `0 (ok)` | sert on korras – viga on mujal | vaata uuesti `errors.log`-i ja tabelit 12.10.1 |
+| `18 (self-signed certificate)` | ajutine sert (10.4) | **ajutine lahendus (samm 2)** või peatükk 8 |
 | `20` / `21 (unable to get local issuer certificate)` | sert on CA oma, aga Ubuntu ei usalda CA-d | 8.14: CA sert kausta `/usr/local/share/ca-certificates/` ja `sudo update-ca-certificates --fresh` |
 | `62 (hostname mismatch)` | serdi nimi (SAN) ei ole `mail.perenimi.local` | tee sert õige nimega uuesti (8.9) |
 
@@ -484,97 +537,57 @@ sudo tail -2 /var/log/roundcube/errors.log
 ```
 
 - uut rida pole → sisselogimine **õnnestus**;
-- `AUTHENTICATIONFAILED` → ühendus töötab, vale on parool: `sudo doveadm auth test mari`;
+- `AUTHENTICATIONFAILED` → ühendus töötab, vale on parool (12.10.6);
 - endiselt `Unknown reason` → read läksid vale faili või on kirjaviga: `grep -n conn_options /etc/roundcube/config.inc.php`.
 
 Ühendus jääb krüpteerituks, aga Roundcube ei kontrolli enam, **kellega** ta räägib. Laboris, kus Roundcube ja Dovecot on samas masinas, on see talutav, tootmises mitte kunagi.
 
-**4. Pärast peatükki 8 kustuta need read.** Kui sert on labori CA allkirjaga ja `openssl verify /etc/ssl/certs/mail.perenimi.local.crt` annab `OK`, eemalda faili lõpust kogu `AJUTINE` plokk ja kontrolli, et sisselogimine töötab ka nii.
+**4. Pärast peatükki 8 kustuta need read.** Kui sert on labori CA allkirjaga ja `openssl verify /etc/ssl/certs/mail.perenimi.local.crt` annab `OK`, eemalda faili lõpust kogu `AJUTINE` plokk ja kontrolli, et sisselogimine töötab ka nii. Kui pärast seda tuleb jälle `Unknown reason`, näita `openssl s_client` käsuga (samm 1), mis serdiga on veel probleem.
 
-#### Kui sisselogimisel tuleb „Ei õnnestunud IMAP serveriga ühendust luua“
+#### 12.10.5 Viga: `Connection refused`
 
-Roundcube ei jõudnud Dovecotini või ei usaldanud selle serti. Parool pole siin süüdi – vale parooli korral oleks teade „Sisselogimine ebaõnnestus“. Vaata kõigepealt, mida Roundcube logis ütleb:
+Roundcube leidis serveri, aga sellel pordil keegi ei kuula.
 
-**Ubuntu:**
+| Logis | Põhjus | Lahendus |
+| --- | --- | --- |
+| `Connection refused` … `:143` | `imap_host` on endiselt paketi vaikimisi `localhost:143`, aga port 143 on Dovecotis suletud (10.7) | 12.3: `$config['imap_host'] = ['ssl://mail.perenimi.local:993'];` |
+| `Connection refused` … `:993` | Dovecot ei tööta (sageli seadistusviga) | `sudo systemctl status dovecot`, `sudo journalctl -u dovecot -n 20`, `sudo doveconf -n` |
+| `Connection refused` … `:587` (saatmisel) | Postfixi `submission` teenus pole `master.cf`-is sisse lülitatud | 10.6, `sudo ss -tlnp \| grep 587` |
+
+```bash
+sudo ss -tlnp | grep -E ':(993|587) '        # mõlemad peavad kuulama
+```
+
+#### 12.10.6 Vale kasutajanimi või parool (`AUTHENTICATIONFAILED`)
+
+Ühendus Dovecotiga **töötab** – vale on ainult kasutajanimi või parool.
+
+```bash
+sudo doveadm auth test mari                 # küsib parooli: "auth succeeded" või "auth failed"
+sudo grep "auth failed\|Login" /var/log/mail.log | tail -5
+```
+
+| Põhjus | Lahendus |
+| --- | --- |
+| parool on tegelikult vale | `sudo passwd mari` |
+| sisse logiti juhendi kohatäitega, nt `mari@perenimi.local`, mitte oma domeeniga | kasuta `mari` või `mari@<sinu-perenimi>.local` |
+| `username_domain` 12.3-s on vale (nt jäi `perenimi.local`) | paranda `$config['username_domain']` |
+| fail2ban blokeeris Windowsi IP pärast mitut valet katset | `sudo fail2ban-client status roundcube-auth`, vajadusel `sudo fail2ban-client set roundcube-auth unbanip 192.168.XXX.50` |
+
+#### 12.10.7 Kirja saatmine ebaõnnestub (`SMTP Error`)
+
+Sisselogimine töötab, aga *Saada* annab vea. Roundcube annab kirja Postfixile pordil 587 (12.3 `smtp_host`) ja logib sisse sama kasutajaga.
 
 ```bash
 sudo tail -5 /var/log/roundcube/errors.log
+sudo grep "submission" /var/log/mail.log | tail -10
 ```
 
 | Logis | Põhjus | Lahendus |
 | --- | --- | --- |
-| `Could not connect to ssl://mail.perenimi.local:993: Unknown reason` või `certificate verify failed` / `self-signed certificate` | Dovecotil on **ajutine isesigneeritud sert** (10.4) või Ubuntu ei usalda labori CA-d | tee peatükk 8 (8.8–8.10 ja 8.14) – **õige lahendus**; ajutiselt vt allpool |
-| `Connection refused` … `:143` | `imap_host` on endiselt `localhost:143`, aga port 143 on Dovecotis suletud (10.7) | 12.3: `imap_host = ['ssl://mail.perenimi.local:993']` |
-| `Connection refused` … `:993` | Dovecot ei tööta | `sudo systemctl status dovecot`, `sudo ss -tlnp \| grep 993` |
-| `getaddrinfo failed` / `Name or service not known` | Ubuntu ei leia nime `mail.perenimi.local` | vt eespool „Nimelahenduse viga“ |
+| `SMTP Error (-1): Connection to server failed` / `Failed to connect socket` | sama mis IMAP-i puhul: nimi, sert või port | 12.10.3, 12.10.4 (`smtp_conn_options`), 12.10.5 |
+| `SMTP Error (535): Authentication failed` | `smtp_user`/`smtp_pass` pole `%u`/`%p` või Postfixi SASL ei tööta | 12.3; 10.5: `sudo ls -l /var/spool/postfix/private/auth` |
+| `SMTP Error (553) … Sender address rejected: not owned by user` | saatja aadress ei klapi sisseloginud kasutajaga | 12.3 `mail_domain`; Roundcube'i *Seaded → Identiteedid* – aadress peab olema `mari@perenimi.local` |
+| `SMTP Error (552) … message size exceeds` | manus on suurem kui Postfixi `message_size_limit` | 12.5 |
+| Manuse lisamisel „Faili üleslaadimine ebaõnnestus“ | PHP `upload_max_filesize` liiga väike | 12.5 |
 
-Kontrolli sama ühendust käsurealt – see teeb täpselt seda, mida Roundcube:
-
-```bash
-openssl s_client -connect mail.perenimi.local:993 -verify_hostname mail.perenimi.local </dev/null 2>/dev/null | grep "Verify return"
-# Verify return code: 0 (ok)                          -> sert korras
-# Verify return code: 18 (self signed certificate)    -> ajutine sert, vt allpool
-```
-
-**Ajutine lahendus, kui peatükk 8 on tegemata.** Roundcube'ile saab öelda, et ta Dovecoti ja Postfixi serti ei kontrolliks.
-
-**Ubuntu:**
-
-1. Ava Roundcube'i seadistusfail:
-
-   ```bash
-   sudo nano /etc/roundcube/config.inc.php
-   ```
-
-2. Lisa faili **päris lõppu**:
-
-   ```php
-   // AJUTINE: isesigneeritud sert (peatükk 8 tegemata). Kustuta pärast peatükki 8.14!
-   $config['imap_conn_options'] = [
-       'ssl' => [
-           'verify_peer'      => false,
-           'verify_peer_name' => false,
-       ],
-   ];
-   $config['smtp_conn_options'] = [
-       'ssl' => [
-           'verify_peer'      => false,
-           'verify_peer_name' => false,
-       ],
-   ];
-   ```
-
-3. Kontrolli, et PHP süntaks on korras:
-
-   ```bash
-   sudo php -l /etc/roundcube/config.inc.php      # No syntax errors detected
-   ```
-
-4. Logi Windowsis uuesti sisse (`mari` või `mari@perenimi.local`). Muutus kehtib kohe, Apache'it taaskäivitama ei pea.
-
-**Kui sisselogimine ikka ei õnnestu**, vaata uuesti logi `sudo tail -3 /var/log/roundcube/errors.log`:
-
-| Logis nüüd | Tähendus | Mida teha |
-| --- | --- | --- |
-| `Login failed … AUTHENTICATIONFAILED` | ühendus **töötab**, vale on parool | `sudo doveadm auth test mari` – kas Dovecot võtab parooli vastu; vajadusel `sudo passwd mari` |
-| endiselt `Could not connect … Unknown reason` | read jäid lisamata või läksid vale faili | `grep -n conn_options /etc/roundcube/config.inc.php` peab näitama kahte rida |
-| `Connection refused` | Dovecot ei tööta | `sudo systemctl status dovecot` |
-
-Ühendus on endiselt krüpteeritud, aga Roundcube ei kontrolli enam, **kellega** ta räägib – sama olukord nagu brauseris „jätka ikkagi“ (8.15). Ubuntu sees, kus Roundcube ja Dovecot on samas masinas, on see laboris talutav, kuid tootmises mitte kunagi. **Kui peatükk 8 on tehtud, kustuta need kolm rida** – siis kontrollib Roundcube serti jälle.
-
-### 12.8 Thunderbird (valikuline)
-
-Thunderbirdi või Outlooki saab samale postkastile seadistada käsitsi:
-
-| | Server | Port | Turvalisus | Autentimine | Kasutaja |
-| --- | --- | --- | --- | --- | --- |
-| Sissetulev (IMAP) | `mail.perenimi.local` | 993 | SSL/TLS | tavaline parool | `mari` |
-| Väljaminev (SMTP) | `mail.perenimi.local` | 587 | STARTTLS | tavaline parool | `mari` |
-
-Saada kiri Thunderbirdist ja ava see Roundcube'is – mõlemad näevad sama postkasti, sest kirjad on serveris (IMAP).
-
-### 12.9 Turvalisus
-
-- **fail2ban** `roundcube-auth` vangla (11.8) – lülita see nüüd sisse (`enabled = true`), kontrolli `sudo fail2ban-client status roundcube-auth`.
-- `errors.log` peab kuuluma `www-data`-le. Proovi valet parooli ja vaata: `sudo tail -1 /var/log/roundcube/errors.log` → `IMAP Error: Login failed for mari@perenimi.local … from 192.168.XXX.50`.
-- Uuenda Roundcube'i regulaarselt (`apt upgrade`) – veebimeil on internetis üks enim rünnatud rakendusi.

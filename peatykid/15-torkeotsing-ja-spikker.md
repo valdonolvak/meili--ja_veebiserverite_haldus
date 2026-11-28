@@ -116,7 +116,7 @@ sudo grep 7DC7EC4886 /var/log/mail.log
 | `ssl_cert: Can't open file … ` / `doesn't have SSL certificate` | tee vale või `<` puudub | `ssl_cert = </etc/ssl/certs/…` |
 | `auth failed … (password mismatch)` | vale parool | `doveadm auth test mari` |
 | `Disconnected (no auth attempts)` + klient: „Plaintext authentication disallowed“ | klient proovis ilma TLS-ita | klient: port 993 SSL/TLS |
-| Roundcube: „Ühendus IMAP-serveriga ebaõnnestus“ | port 143 suletud, vale `imap_host`, sert | 12.3, `errors.log` |
+| Roundcube: „Ei õnnestunud IMAP serveriga ühendust luua“ | Ubuntu nimelahendus (`getaddrinfo`), isesigneeritud sert (`Unknown reason`), port 143 / vale `imap_host` | **12.10 Tõrkeotsing**, `errors.log` |
 | `Error: … Permission denied` Maildiris | kaust kuulub teisele kasutajale | `sudo chown -R mari:mari /home/mari/Maildir` |
 
 ```bash
