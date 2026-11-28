@@ -26,6 +26,7 @@
 | [DNS-i simulaator](https://valdonolvak.github.io/meili--ja_veebiserverite_haldus/interaktiivne/dns-simulaator.html) | Kes vastab: tsoonifail, vahemälu või edastaja; kirjetüübid; rikked (seerianumber, puuduv punkt, ACL) |
 | [Apache virtuaalhosti simulaator](https://valdonolvak.github.io/meili--ja_veebiserverite_haldus/interaktiivne/apache-vhost-simulaator.html) | Millise saidi Apache valib (`Host:` päis, `ServerName`, vaikehost, HTTP→HTTPS, SNI) |
 | [E-kirja teekonna simulaator](https://valdonolvak.github.io/meili--ja_veebiserverite_haldus/interaktiivne/e-kirja-simulaator.html) | SMTP vestlus samm-sammult, Postfixi piirangud, DKIM/SPF/DMARC; lülita sisse rikkeid ja vaata, kus ahel katkeb |
+| [E-kirja teekonna animatsioon](https://valdonolvak.github.io/meili--ja_veebiserverite_haldus/interaktiivne/e-kirja-animatsioon.html) | Animeeritud kirja teekond koos SPF/DKIM/DMARC kontrolliga; kuritarvitused (avatud relee, krüptimata parool, brute force, võõra nime all saatmine, domeeni võltsimine, kirja muutmine) vale ja õige seadistusega |
 | [Labori CA ja HTTPS simulaator](https://valdonolvak.github.io/meili--ja_veebiserverite_haldus/interaktiivne/ca-simulaator.html) | CA loomine, serdi väljastamine SAN-iga, juursert Windowsi/Ubuntusse; kliendi kontrollid (usaldus, kuupäev, nimi); rikked (SAN puudub, IP, aegunud sert, uus CA, vale võti, Firefox) |
 
 ## Sisukord

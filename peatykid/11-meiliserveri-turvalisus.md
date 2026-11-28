@@ -33,6 +33,8 @@ DKIM põhineb samal võtmepaari ideel nagu TLS-serdid (peatükk 8), kuid ilma CA
 
 **Milter** (*mail filter*) on Postfixi liides väliste filtrite jaoks: Postfix saadab kirja filtrile, filter võib seda muuta (lisada päise), tagasi lükata või lasta läbi. OpenDKIM on milter; samamoodi töötavad rämpspostifiltrid ja viirusetõrje.
 
+> **Vaata animatsioonina:** [e-kirja teekonna animatsioon](https://valdonolvak.github.io/meili--ja_veebiserverite_haldus/interaktiivne/e-kirja-animatsioon.html) näitab, kuidas saaja server SPF-i, DKIM-i ja DMARC-i kontrollib ning mis juhtub, kui ründaja võltsib meie domeeni või muudab kirja teel (stsenaariumid „Võõras server võltsib meie domeeni“ ja „Kirja sisu muudetakse teel“, vale ja õige seadistusega).
+
 ### 11.2 OpenDKIM paigaldus ja võti
 
 **Ubuntu:**

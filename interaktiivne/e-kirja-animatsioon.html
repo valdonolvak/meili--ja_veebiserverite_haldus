@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-kirja teekonna animatsioon – tavaline saatmine ja meiliserveri kuritarvitamine</title>
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--ink:#1f1e1c;--quiet:#6b6862;--line:#dcd9d2;--acc:#2f6fd6;--acc-t:#e8f0fc;--ok:#2e7d4f;--ok-t:#e5f3ea;--bad:#b3261e;--bad-t:#fbeae8;--warn:#9a6700;--warn-t:#fbf2dc;--grp:#f0eee9;--mono:ui-monospace,Consolas,"DejaVu Sans Mono",monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#252524;--ink:#ecebe8;--quiet:#a3a09a;--line:#3a3936;--acc:#7aa7f0;--acc-t:#24324a;--ok:#6cc08b;--ok-t:#1f3326;--bad:#f08a80;--bad-t:#3a2220;--warn:#e0b250;--warn-t:#3a311c;--grp:#20201f}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+header,.wrap{max-width:1240px;margin:auto;padding:0 24px}
+header{padding-top:20px}
+header a{color:var(--acc)}
+h1{font-size:22px;margin:6px 0 4px}
+header p{margin:0 0 6px;color:var(--quiet);max-width:950px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:15.5px;margin:0 0 8px}
+.scen{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.scen button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 11px;font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.scen button.on{border-color:var(--acc);background:var(--acc-t)}
+.scen.abuse button.on{border-color:var(--bad);background:var(--bad-t)}
+.glabel{font-size:12.5px;color:var(--quiet);text-transform:uppercase;letter-spacing:.04em;margin-top:6px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:6px 13px;font:inherit;cursor:pointer}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.tog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.tog button{border:0;background:var(--card);color:var(--ink);padding:6px 12px;font:inherit;cursor:pointer}
+.tog button.on.bad{background:var(--bad);color:#fff}
+.tog button.on.good{background:var(--ok);color:#fff}
+.tog.hide{display:none}
+.stepno{color:var(--quiet);font-size:14px}
+.speed{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--quiet)}
+#intro{margin:4px 0 0;font-size:14.5px}
+svg{width:100%;height:auto;display:block;font-family:system-ui,sans-serif}
+.nd rect{fill:var(--card);stroke:var(--line);stroke-width:1.5;transition:all .3s}
+.nd text{fill:var(--ink);font-size:13.5px;font-weight:600;text-anchor:middle}
+.nd text.sub{font-size:11.5px;font-weight:400;fill:var(--quiet)}
+.nd.dim{opacity:.28}
+.nd.act rect{stroke:var(--acc);fill:var(--acc-t);stroke-width:2.5}
+.nd.ok rect{stroke:var(--ok);fill:var(--ok-t);stroke-width:2.2}
+.nd.bad rect{stroke:var(--bad);fill:var(--bad-t);stroke-width:2.5}
+.nd.warn rect{stroke:var(--warn);fill:var(--warn-t);stroke-width:2.2}
+.nd.hidden{display:none}
+.grp{fill:var(--grp);stroke:var(--line);stroke-dasharray:5 4}
+.grpl{fill:var(--quiet);font-size:12.5px;font-weight:600}
+.edge{stroke:var(--line);stroke-width:1.5;fill:none}
+.edge.hot{stroke:var(--acc);stroke-width:2.5;stroke-dasharray:6 5}
+.edge.hot.bad{stroke:var(--bad)}
+.pk text{font-size:12px;font-weight:600}
+.pkl{fill:var(--card);stroke:var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+#ex{font-size:15px;min-height:90px}
+#ex code,.res code,.cfg code{font-family:var(--mono);font-size:13px;background:var(--bg);padding:1px 4px;border-radius:4px}
+.trans{font-family:var(--mono);font-size:12.8px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;height:230px;overflow:auto;background:var(--bg)}
+.trans div{white-space:pre-wrap;word-break:break-word}
+.c{color:var(--acc)} .s{color:var(--warn)} .s.e{color:var(--bad);font-weight:600} .s.g{color:var(--ok)} .h{color:var(--quiet)} .x{color:var(--bad);font-weight:600}
+.log{font-family:var(--mono);font-size:12px;white-space:pre-wrap;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;height:150px;overflow:auto;color:var(--quiet)}
+.log .w{color:var(--bad)}
+.log .n{color:var(--ink)}
+table.chk{border-collapse:collapse;width:100%;font-size:14px}
+table.chk td{border-bottom:1px solid var(--line);padding:4px 6px;vertical-align:top}
+table.chk td:first-child{white-space:nowrap;font-weight:600;width:1%}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}.none{color:var(--warn);font-weight:700}
+.cfg{font-family:var(--mono);font-size:12.8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;white-space:pre-wrap}
+.cfg .b{color:var(--bad)} .cfg .g{color:var(--ok)} .cfg .k{color:var(--quiet)}
+.res{border-radius:8px;padding:10px 12px;font-size:14.5px;display:none;margin-top:10px}
+.res.show{display:block}
+.res.ok{background:var(--ok-t);border:1px solid var(--ok)}
+.res.bad{background:var(--bad-t);border:1px solid var(--bad)}
+.res.warn{background:var(--warn-t);border:1px solid var(--warn)}
+.res pre{font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;margin:6px 0 0;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.legend{font-size:12.5px;color:var(--quiet);display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.legend span b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+</style>
+</head>
+<body>
+<header>
+<a href="index.html">← Interaktiivsed harjutused</a> · <a href="../">Õppematerjali sisukord</a> · <a href="e-kirja-simulaator.html">E-kirja simulaator (käsitsi)</a>
+<h1>E-kirja teekonna animatsioon</h1>
+<p>Vaata, kuidas kiri liigub Mari arvutist läbi meie serveri <code>mail.perenimi.local</code> teise serverisse ja mida vastuvõttev server SPF-i, DKIM-i ja DMARC-iga kontrollib. Kuritarvituse stsenaariumides vaheta <b>vale</b> ja <b>õige</b> seadistuse vahel ning vaata, kuidas ründaja saadab läbi halvasti seadistatud Postfixi rämpsposti – ja kuidas õige seadistus selle peatab. Seadistus vastab peatükkidele 10–13.</p>
+</header>
+
+<div class="wrap">
+<div class="card">
+  <div class="glabel">Tavaline teekond</div>
+  <div class="scen" id="sNorm"></div>
+  <div class="glabel">Kuritarvitus – kuidas ründaja sinu serverit kasutab</div>
+  <div class="scen abuse" id="sAbuse"></div>
+  <p id="intro"></p>
+  <div class="bar">
+    <span class="tog hide" id="tog"><button class="bad" data-v="1">✗ Vale seadistus</button><button class="good" data-v="0">✓ Õige seadistus</button></span>
+    <button class="btn" id="bBack">◀ Tagasi</button>
+    <button class="btn primary" id="bPlay">▶ Mängi</button>
+    <button class="btn" id="bNext">Samm ▶</button>
+    <button class="btn" id="bReset">↺ Algusesse</button>
+    <span class="speed">Kiirus <input type="range" id="spd" min="0.4" max="2.5" step="0.1" value="1"></span>
+    <span class="stepno" id="stepno"></span>
+  </div>
+</div>
+
+<div class="card" style="padding:8px">
+<svg id="stage" viewBox="0 0 1000 560" role="img" aria-label="E-kirja liikumise animatsioon">
+  <rect class="grp" x="225" y="22" width="345" height="512" rx="12"/>
+  <text class="grpl" x="240" y="44">mail.perenimi.local · 192.168.XXX.20 (Ubuntu)</text>
+  <rect class="grp" x="805" y="118" width="190" height="380" rx="12"/>
+  <text class="grpl" x="818" y="138">naaber.local (teine server)</text>
+  <g id="edges"></g>
+  <g id="nodes"></g>
+  <g id="pkts"></g>
+</svg>
+<div class="legend">
+  <span><b style="background:var(--acc)"></b>tavaline kiri</span>
+  <span><b style="background:var(--bad)"></b>rämpspost / rünnak</span>
+  <span><b style="background:var(--warn)"></b>DNS-päring</span>
+  <span><b style="background:var(--ok)"></b>sisemine päring (parool, LMTP)</span>
+</div>
+</div>
+
+<div class="grid">
+  <div>
+    <div class="card"><h2>Mis praegu toimub</h2><div id="ex"></div>
+      <div class="res" id="res"></div></div>
+    <div class="card"><h2>Kontrollid</h2><table class="chk" id="chk"></table></div>
+    <div class="card"><h2>Seadistus selles stsenaariumis</h2><div class="cfg" id="cfg"></div></div>
+  </div>
+  <div>
+    <div class="card"><h2>SMTP vestlus</h2><div class="trans" id="tr"></div>
+      <div class="legend"><span class="c">C: klient</span><span class="s">S: server</span><span class="x">pealtkuulaja näeb</span></div></div>
+    <div class="card"><h2>Logi (<code>/var/log/mail.log</code>, saaja serveris <code>naaber</code>)</h2><div class="log" id="log"></div></div>
+  </div>
+</div>
+</div>
+
+<script>
+// ---------- Sõlmed ----------
+const N={
+ mari:{x:20,y:60,w:160,h:58,t:"Mari arvuti",s:"Thunderbird · .30"},
+ sniff:{x:20,y:250,w:160,h:58,t:"Pealtkuulaja",s:"sama võrk / WiFi"},
+ att:{x:20,y:450,w:160,h:58,t:"Ründaja",s:"203.0.113.66"},
+ smtpd:{x:242,y:62,w:150,h:58,t:"Postfix smtpd",s:"25 · 587 · 465"},
+ f2b:{x:408,y:62,w:148,h:58,t:"fail2ban",s:"loeb logi → tulemüür"},
+ dkim:{x:242,y:200,w:150,h:58,t:"OpenDKIM",s:"allkirjastab (milter)"},
+ qmgr:{x:408,y:200,w:148,h:58,t:"Postfix qmgr + smtp",s:"järjekord → välja"},
+ dove:{x:242,y:338,w:150,h:58,t:"Dovecot",s:"auth · LMTP · IMAP"},
+ mbox:{x:242,y:458,w:150,h:58,t:"Mari postkast",s:"/home/mari/Maildir"},
+ dns:{x:615,y:30,w:165,h:58,t:"DNS",s:"MX · TXT · PTR"},
+ net:{x:615,y:230,w:165,h:62,t:"Internet",s:"teised serverid"},
+ vict:{x:615,y:455,w:165,h:58,t:"Ohvrid",s:"ohver@muu.example …"},
+ naaber:{x:818,y:150,w:165,h:62,t:"mail.naaber.local",s:"PTR · SPF · DKIM · DMARC"},
+ jin:{x:818,y:268,w:80,h:56,t:"Postkast",s:"INBOX"},
+ jspam:{x:903,y:268,w:80,h:56,t:"Rämps",s:"Junk"},
+ jaan:{x:818,y:420,w:165,h:58,t:"Jaani arvuti",s:"jaan@naaber.local"}
+};
+const C=k=>({x:N[k].x+N[k].w/2,y:N[k].y+N[k].h/2});
+const svgNS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(svgNS,tag);for(const a in attrs)e.setAttribute(a,attrs[a]);if(parent)parent.appendChild(e);return e}
+const gNodes=document.getElementById('nodes'),gEdges=document.getElementById('edges'),gP=document.getElementById('pkts');
+const nodeEl={};
+for(const k in N){const n=N[k];const g=el('g',{class:'nd',id:'n_'+k},gNodes);
+ el('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:9},g);
+ el('text',{x:n.x+n.w/2,y:n.y+n.h/2-3},g).textContent=n.t;
+ el('text',{x:n.x+n.w/2,y:n.y+n.h/2+14,class:'sub'},g).textContent=n.s;nodeEl[k]=g}
+
+// ---------- Abifunktsioonid stsenaariumide jaoks ----------
+const H=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const MARI_B64="AG1hcmlAcGVyZW5pbWkubG9jYWwAbWFyaS1wYXJvb2w=";
+const ts=(i)=>"Nov 28 11:"+String(10+Math.floor(i/6)).padStart(2,'0')+":"+String((i*7)%60).padStart(2,'0')+" mail ";
+const tn=(i)=>"Nov 28 11:"+String(10+Math.floor(i/6)).padStart(2,'0')+":"+String((i*7+3)%60).padStart(2,'0')+" naaber ";
+
+// Samm: f,t (sõlmed), via (vahepunktid), pk: mail|spam|dns|int|none, n (mitu ümbrikku), l (silt),
+// tx: [[klass,tekst]], log: [rida] (w: ees = hoiatus), ex: selgitus, ck: {kontroll:[staatus,tekst]}, hl: {sõlm:klass}
+const S=[];
+
+// 1. Mari -> Jaan teise serverisse
+S.push({id:'out',g:'norm',title:'Mari saadab kirja Jaanile teise serverisse',
+intro:'Mari saadab Thunderbirdist kirja aadressile <code>jaan@naaber.local</code>. Vaata, mida teeb meie server ja mida kontrollib vastuvõttev server, enne kui kiri jõuab Jaani postkasti.',
+build:()=>({cfg:`<span class="k"># main.cf / master.cf (ptk 10–11)</span>
+submission inet n - y - - smtpd  <span class="k"># port 587</span>
+  -o smtpd_tls_security_level=encrypt
+  -o smtpd_sasl_auth_enable=yes
+smtpd_sender_login_maps = regexp:/etc/postfix/login_maps.regexp
+smtpd_milters = inet:localhost:8891      <span class="k"># OpenDKIM</span>
+
+<span class="k"># DNS (ptk 11.6)</span>
+perenimi.local.        TXT "v=spf1 mx -all"
+s1._domainkey          TXT "v=DKIM1; k=rsa; p=MIIB…"
+_dmarc                 TXT "v=DMARC1; p=quarantine; adkim=s; aspf=s"`,
+steps:[
+{f:'mari',t:'smtpd',pk:'mail',l:'EHLO + STARTTLS',tx:[['s','S: 220 mail.perenimi.local ESMTP'],['c','C: EHLO mari-pc'],['s','S: 250-STARTTLS'],['c','C: STARTTLS'],['s','S: 220 2.0.0 Ready to start TLS'],['h','   … edasi kõik krüpteeritult (TLS 1.3) …']],
+ log:[ts(0)+'postfix/submission/smtpd[2101]: connect from unknown[192.168.XXX.30]'],
+ ex:'Thunderbird ühendub pordile <b>587</b> (<i>submission</i>). Enne parooli saatmist lülitatakse sisse <b>TLS</b> – nii ei näe keegi võrgus parooli ega kirja sisu.',ck:{tls:['pass','STARTTLS, TLS 1.3']},hl:{mari:'act',smtpd:'act'}},
+{f:'smtpd',t:'dove',pk:'int',l:'parool õige?',tx:[['c','C: AUTH PLAIN ••••••••'],['h','   (Postfix küsib Dovecoti auth-soklist)']],
+ log:[ts(1)+'postfix/submission/smtpd[2101]: 4ABC12: client=unknown[192.168.XXX.30], sasl_method=PLAIN, sasl_username=mari@perenimi.local'],
+ ex:'Postfix ise paroole ei tea. Ta küsib Dovecotilt soklist <code>/var/spool/postfix/private/auth</code>: „kas mari@perenimi.local ja see parool sobivad?“',hl:{dove:'act'}},
+{f:'dove',t:'smtpd',pk:'int',l:'OK',tx:[['s','S: 235 2.7.0 Authentication successful']],
+ ex:'Dovecot vastab „jah“. Mari on nüüd <b>autenditud</b> – ainult sellisel kasutajal on lubatud saata kirju võõrastesse domeenidesse.',ck:{auth:['pass','mari@perenimi.local']},hl:{dove:'ok'}},
+{f:'mari',t:'smtpd',pk:'mail',l:'MAIL FROM / RCPT TO',tx:[['c','C: MAIL FROM:<mari@perenimi.local>'],['s','S: 250 2.1.0 Ok'],['c','C: RCPT TO:<jaan@naaber.local>'],['s','S: 250 2.1.5 Ok']],
+ ex:'Postfix kontrollib kahte asja: <b>kas Mari tohib selle aadressi nimel saata</b> (<code>reject_sender_login_mismatch</code> + <code>login_maps.regexp</code>) ja <b>kas tohib võõrasse domeeni saata</b> (<code>permit_sasl_authenticated</code> – jah, sest ta logis sisse).',ck:{sender:['pass','mari → mari@perenimi.local'],relay:['pass','sisse loginud, võib välja saata']}},
+{f:'mari',t:'smtpd',pk:'mail',l:'DATA',tx:[['c','C: DATA'],['s','S: 354 End data with <CR><LF>.<CR><LF>'],['c','C: From: Mari <mari@perenimi.local>'],['c','C: To: jaan@naaber.local'],['c','C: Subject: Koosolek reedel'],['c','C: .'],['s','S: 250 2.0.0 Ok: queued as 4ABC12']],
+ log:[ts(2)+'postfix/cleanup[2104]: 4ABC12: message-id=<20261128.4ABC12@mail.perenimi.local>'],
+ ex:'Kiri on serveris vastu võetud ja saab järjekorranumbri <code>4ABC12</code>. Selle järgi saab logist kogu teekonna üles leida: <code>grep 4ABC12 /var/log/mail.log</code>.',hl:{smtpd:'ok',mari:''}},
+{f:'smtpd',t:'dkim',pk:'mail',l:'allkirjasta',tx:[['h','   DKIM-Signature: v=1; a=rsa-sha256; d=perenimi.local; s=s1;'],['h','     h=from:to:subject:date; bh=Xr4…; b=kL9q…']],
+ log:[ts(3)+'opendkim[812]: 4ABC12: DKIM-Signature field added (s=s1, d=perenimi.local)'],
+ ex:'OpenDKIM arvutab kirja päistest ja sisust räsi ning allkirjastab selle <b>privaatvõtmega</b> <code>s1.private</code>. Päis <code>DKIM-Signature</code> lisatakse kirjale. Privaatvõti ei lahku serverist kunagi.',ck:{dkimsign:['pass','d=perenimi.local, s=s1']},hl:{dkim:'ok'}},
+{f:'dkim',t:'qmgr',pk:'mail',l:'järjekorda',
+ log:[ts(4)+'postfix/qmgr[640]: 4ABC12: from=<mari@perenimi.local>, size=1432, nrcpt=1 (queue active)'],
+ ex:'Kiri läheb järjekorda. <b>qmgr</b> vaatab, et saaja domeen <code>naaber.local</code> ei ole meie oma, seega tuleb kiri edasi saata teise serverisse (Postfixi <code>smtp</code> klient).',hl:{qmgr:'act'}},
+{f:'qmgr',t:'dns',pk:'dns',l:'MX naaber.local?',tx:[['h','   DNS: naaber.local MX ? → 10 mail.naaber.local (198.51.100.25)']],
+ ex:'Kuhu kiri viia? Postfix küsib DNS-ist saaja domeeni <b>MX-kirjet</b> – see ütleb, milline server võtab vastu <code>@naaber.local</code> posti.<br><small>Laboris ei pääse kiri otse internetti – seal viiakse see relay kaudu (ptk 13). Põhimõte on sama.</small>',hl:{dns:'warn'}},
+{f:'qmgr',t:'naaber',via:['net'],pk:'mail',l:'SMTP port 25',tx:[['h','--- meie server → mail.naaber.local:25 ---'],['s','S: 220 mail.naaber.local ESMTP'],['c','C: EHLO mail.perenimi.local'],['c','C: STARTTLS'],['c','C: MAIL FROM:<mari@perenimi.local>'],['c','C: RCPT TO:<jaan@naaber.local>'],['c','C: DATA … (koos DKIM-Signature päisega)'],['s','S: 250 2.0.0 Ok: queued as 9F1E77']],
+ log:[ts(5)+'postfix/smtp[2110]: 4ABC12: to=<jaan@naaber.local>, relay=mail.naaber.local[198.51.100.25]:25, dsn=2.0.0, status=sent (250 2.0.0 Ok: queued as 9F1E77)'],
+ ex:'Meie server on nüüd ise <b>klient</b> ja räägib teise serveriga pordil <b>25</b>. HELO-s ütleb ta oma nime <code>mail.perenimi.local</code> – see peab klappima DNS-iga, sest saaja kontrollib seda kohe.',hl:{naaber:'act',qmgr:'ok'}},
+{f:'naaber',t:'dns',pk:'dns',l:'PTR 192.168.XXX.20?',
+ log:[tn(6)+'postfix/smtpd[77]: connect from mail.perenimi.local[192.168.XXX.20]'],
+ ex:'Saaja küsib meie IP-aadressi <b>PTR-kirjet</b> (IP → nimi) ja siis selle nime A-kirjet (nimi → IP). Kui ring sulgub (<i>FCrDNS</i>), on saatja usaldusväärsem. Ilma PTR-ita lükkavad paljud serverid kirja kohe tagasi.',ck:{ptr:['pass','192.168.XXX.20 → mail.perenimi.local → 192.168.XXX.20']},hl:{dns:'warn'}},
+{f:'naaber',t:'dns',pk:'dns',l:'SPF: TXT perenimi.local?',
+ log:[tn(7)+'policyd-spf[90]: Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=192.168.XXX.20; envelope-from=<mari@perenimi.local>'],
+ ex:'<b>SPF</b>: saaja küsib domeeni <code>perenimi.local</code> TXT-kirjet <code>v=spf1 mx -all</code> – „meie nimel tohivad saata ainult meie MX-serverid, kõik teised (<code>-all</code>) on keelatud“. Saatja IP 192.168.XXX.20 on <code>mail.perenimi.local</code>, mis on MX → <b>pass</b>.',ck:{spf:['pass','192.168.XXX.20 on lubatud (mx)']}},
+{f:'naaber',t:'dns',pk:'dns',l:'DKIM: s1._domainkey?',
+ log:[tn(8)+'opendkim[91]: 9F1E77: DKIM verification successful (s=s1, d=perenimi.local)'],
+ ex:'<b>DKIM</b>: päises on <code>d=perenimi.local; s=s1</code>, seega küsib saaja <code>s1._domainkey.perenimi.local</code> TXT-kirjest <b>avaliku võtme</b> ja kontrollib allkirja. Klapib → kiri tuli tõesti kelleltki, kellel on meie privaatvõti, ja <b>keegi pole teel sisu muutnud</b>.',ck:{dkim:['pass','allkiri klapib, sisu muutmata']}},
+{f:'naaber',t:'dns',pk:'dns',l:'DMARC: _dmarc?',
+ log:[tn(9)+'opendmarc[92]: 9F1E77: perenimi.local pass'],
+ ex:'<b>DMARC</b> seob need kokku: kas nähtav saatja (<code>From: mari@perenimi.local</code>) <b>klapib</b> SPF-i ja DKIM-i domeeniga (<i>alignment</i>) ja mida teha, kui ei klapi (<code>p=quarantine</code> → rämpsposti). Siin klapib kõik → <b>pass</b>.',ck:{dmarc:['pass','From-domeen = SPF-domeen = DKIM d=']}},
+{f:'naaber',t:'jin',pk:'mail',l:'postkasti',tx:[['h','   Authentication-Results: mail.naaber.local;'],['h','     spf=pass smtp.mailfrom=perenimi.local;'],['h','     dkim=pass header.d=perenimi.local; dmarc=pass']],
+ log:[tn(10)+'postfix/lmtp[95]: 9F1E77: to=<jaan@naaber.local>, relay=mail.naaber.local[private/dovecot-lmtp], status=sent (250 2.0.0 Saved)'],
+ ex:'Kõik kontrollid läbitud – kiri läheb Jaani <b>postkasti</b> (INBOX). Saaja lisab päise <code>Authentication-Results</code>, kust saab hiljem vaadata kõigi kontrollide tulemust.',hl:{jin:'ok',naaber:'ok'}},
+{f:'jin',t:'jaan',pk:'mail',l:'IMAP 993',
+ ex:'Jaan avab Thunderbirdi, mis loeb kirja IMAP-iga (port 993, TLS). Kiri jõudis kohale ja Jaan saab olla kindel, et see tuli tõesti Marilt.',hl:{jaan:'ok'}}
+],
+res:{c:'ok',h:'<b>Kiri jõudis kohale.</b> Meie server: TLS + parool + saatja kontroll + DKIM-allkiri. Saaja server: PTR + SPF + DKIM + DMARC. Iga kontroll kaitseb erineva asja eest – kuritarvituse stsenaariumid näitavad, mis juhtub, kui mõni puudub.<pre>grep 4ABC12 /var/log/mail.log      # kogu teekond meie serveris\nsudo doveadm fetch -u jaan \'hdr.authentication-results\' mailbox INBOX ALL   # saaja pool</pre>'}})});
+
+// 2. Võõras server toob Marile kirja
+S.push({id:'in',g:'norm',title:'Jaan saadab Marile (kiri tuleb sisse)',
+intro:'Nüüd vastupidi: Jaan saadab oma serverist kirja aadressile <code>mari@perenimi.local</code>. Meie server on <b>vastuvõtja</b> – port 25, parooli ei küsita.',
+build:()=>({cfg:`<span class="k"># main.cf (ptk 10)</span>
+mydestination = $myhostname, $mydomain, localhost.$mydomain, localhost
+smtpd_recipient_restrictions = permit_mynetworks,
+    permit_sasl_authenticated, reject_unauth_destination
+mailbox_transport = lmtp:unix:private/dovecot-lmtp`,
+steps:[
+{f:'jaan',t:'naaber',pk:'mail',l:'587 + parool',ex:'Jaan saadab kirja oma serverisse – täpselt nagu Mari eelmises stsenaariumis, ainult teises organisatsioonis.',hl:{jaan:'act',naaber:'act'}},
+{f:'naaber',t:'dns',pk:'dns',l:'MX perenimi.local?',tx:[['h','   DNS: perenimi.local MX ? → 10 mail.perenimi.local (192.168.XXX.20)']],ex:'Jaani server küsib DNS-ist, milline server võtab vastu <code>@perenimi.local</code> posti. Vastus on meie <b>MX-kirje</b> (ptk 3.6). Kui MX puudub või on vale, ei leia keegi meie serverit üles.',hl:{dns:'warn'}},
+{f:'naaber',t:'smtpd',via:['net'],pk:'mail',l:'port 25',tx:[['s','S: 220 mail.perenimi.local ESMTP'],['c','C: EHLO mail.naaber.local'],['c','C: STARTTLS'],['c','C: MAIL FROM:<jaan@naaber.local>'],['s','S: 250 2.1.0 Ok'],['c','C: RCPT TO:<mari@perenimi.local>']],
+ log:[ts(0)+'postfix/smtpd[3001]: connect from mail.naaber.local[198.51.100.25]'],
+ ex:'Teine server ühendub meie pordile <b>25</b>. Siin <b>parooli ei küsita</b> – teised serverid ei saagi meie paroole teada. Selle asemel kontrollib Postfix, <b>kellele</b> kiri on.',hl:{smtpd:'act'}},
+{f:'smtpd',t:'smtpd',pk:'none',l:'',tx:[['s','S: 250 2.1.5 Ok'],['c','C: DATA …'],['s','S: 250 2.0.0 Ok: queued as 7D2C01']],
+ log:[ts(1)+'postfix/smtpd[3001]: 7D2C01: client=mail.naaber.local[198.51.100.25]'],
+ ex:'Reegel <code>reject_unauth_destination</code>: „parooli pole, seega luban ainult kirju, mis on <b>meie enda</b> domeenile“. <code>perenimi.local</code> on <code>mydestination</code>-is → kiri võetakse vastu.',ck:{auth:['none','pole vaja (port 25)'],relay:['pass','saaja on meie domeen']},hl:{smtpd:'ok'}},
+{f:'smtpd',t:'dove',pk:'int',l:'LMTP',
+ log:[ts(2)+'postfix/lmtp[3005]: 7D2C01: to=<mari@perenimi.local>, relay=mail.perenimi.local[private/dovecot-lmtp], status=sent (250 2.0.0 <mari@perenimi.local> Saved)'],
+ ex:'Postfix annab kirja <b>LMTP</b>-ga Dovecotile (<code>mailbox_transport</code>). Dovecot teab, kus on Mari postkast.',hl:{dove:'act'}},
+{f:'dove',t:'mbox',pk:'mail',l:'Maildir/new/',ex:'Dovecot kirjutab kirja faili <code>/home/mari/Maildir/new/</code>. Selle kirja saab nüüd ka käsurealt üles leida (ptk 10.10a).',hl:{mbox:'ok',dove:'ok'}},
+{f:'mbox',t:'mari',via:['dove'],pk:'mail',l:'IMAP 993',ex:'Mari Thunderbird loeb kirja Dovecotist <b>IMAP</b>-iga (port 993, TLS, parool).',hl:{mari:'ok'}}
+],
+res:{c:'ok',h:'<b>Kiri jõudis Mari postkasti.</b> Port 25 on avatud kogu maailmale, kuid võtab vastu ainult kirju <b>meie domeenile</b>. Järgmine stsenaarium näitab, mis juhtub, kui see piirang puudub.<pre>grep 7D2C01 /var/log/mail.log\nsudo doveadm fetch -u mari \'uid hdr.from hdr.subject\' mailbox INBOX ALL</pre>'}})});
+
+// 3. Avatud relee
+S.push({id:'relay',g:'abuse',title:'Avatud relee (open relay)',toggle:true,
+intro:'Ründaja leiab skänneriga serveri, mis kuulab porti 25, ja proovib, kas see saadab kirju <b>ka võõrastele</b> – ilma paroolita. Kui jah, saadab ta sinu serveri kaudu tuhandeid rämpskirju.',
+build:(bad)=>({cfg:bad?`<span class="k"># main.cf – VALE</span>
+<span class="b">mynetworks = 0.0.0.0/0</span>          <span class="k"># "kogu maailm on minu võrk"</span>
+smtpd_recipient_restrictions = <span class="b">permit_mynetworks</span>, …
+<span class="k"># või ka:</span>
+<span class="b">smtpd_relay_restrictions = permit</span>`:`<span class="k"># main.cf – ÕIGE (ptk 10.3, 10.5)</span>
+<span class="g">mynetworks = 127.0.0.0/8</span>
+smtpd_relay_restrictions = permit_mynetworks,
+    permit_sasl_authenticated, <span class="g">reject_unauth_destination</span>`,
+steps:[
+{f:'att',t:'smtpd',pk:'spam',l:'EHLO + MAIL FROM',tx:[['s','S: 220 mail.perenimi.local ESMTP'],['c','C: EHLO spam.example'],['c','C: MAIL FROM:<teenindus@pank.example>'],['s','S: 250 2.1.0 Ok']],
+ log:[ts(0)+'postfix/smtpd[4100]: connect from unknown[203.0.113.66]'],
+ ex:'Ründaja ühendub pordile 25 <b>ilma paroolita</b> ja esitleb end „pangana“. MAIL FROM võib olla ükskõik mis – SMTP ise seda ei kontrolli.',hl:{att:'bad',smtpd:'act'}},
+bad?{f:'att',t:'smtpd',pk:'spam',l:'RCPT TO: võõras',tx:[['c','C: RCPT TO:<ohver@muu.example>'],['s','S: 250 2.1.5 Ok'],['c','C: DATA … „Teie pangakonto on lukus, logige sisse: http://…“'],['s','S: 250 2.0.0 Ok: queued as 5E5E01']],
+ log:[ts(1)+'postfix/smtpd[4100]: 5E5E01: client=unknown[203.0.113.66]'],
+ ex:'Saaja <code>muu.example</code> <b>ei ole meie domeen</b>, aga server ütleb ikkagi <code>250 Ok</code>! Põhjus: <code>mynetworks = 0.0.0.0/0</code> tähendab, et <i>iga</i> IP on „usaldatud võrk“ ja <code>permit_mynetworks</code> lubab kõik.',ck:{auth:['none','puudub – port 25'],relay:['fail','võõras saaja lubatud!']},hl:{smtpd:'bad'}}
+:{f:'att',t:'smtpd',pk:'spam',l:'RCPT TO: võõras',tx:[['c','C: RCPT TO:<ohver@muu.example>'],['s e','S: 554 5.7.1 <ohver@muu.example>: Relay access denied'],['c','C: QUIT']],
+ log:['w'+ts(1)+'postfix/smtpd[4100]: NOQUEUE: reject: RCPT from unknown[203.0.113.66]: 554 5.7.1 <ohver@muu.example>: Relay access denied; from=<teenindus@pank.example> to=<ohver@muu.example> proto=ESMTP helo=<spam.example>'],
+ ex:'<code>reject_unauth_destination</code>: kasutaja pole sisse loginud ja saaja ei ole meie domeen → <b>554 Relay access denied</b>. Kiri ei jõua isegi järjekorda (<code>NOQUEUE</code>).',ck:{auth:['none','puudub – port 25'],relay:['pass','võõras saaja keelatud']},hl:{smtpd:'ok',att:'bad'},stop:true},
+{f:'smtpd',t:'qmgr',pk:'spam',l:'järjekorda',
+ log:[ts(2)+'postfix/qmgr[640]: 5E5E01: from=<teenindus@pank.example>, size=2210, nrcpt=50 (queue active)'],
+ ex:'Ründaja saadab ühes ühenduses 50 saajat, siis järgmise ühenduse jne. Järjekord täitub tuhandete kirjadega.',hl:{qmgr:'bad'}},
+{f:'qmgr',t:'vict',via:['net'],pk:'spam',n:6,l:'tuhanded kirjad',
+ log:[ts(3)+'postfix/smtp[4120]: 5E5E01: to=<ohver@muu.example>, relay=mx.muu.example[192.0.2.10]:25, status=sent (250 Ok)',ts(3)+'postfix/smtp[4121]: 5E5E01: to=<ohver2@muu.example>, relay=mx.muu.example[192.0.2.10]:25, status=sent (250 Ok)','… (veel 9 000 rida)'],
+ ex:'Rämpspost lahkub <b>sinu serveri IP-lt</b>. Ohvrite jaoks näeb see välja nii, nagu oleks sinu server spämmer.',hl:{vict:'bad'}},
+{f:'vict',t:'dns',pk:'dns',l:'must nimekiri',
+ log:['w'+ts(5)+'postfix/smtp[4150]: 1A2B3C: to=<jaan@naaber.local>, relay=mail.naaber.local[198.51.100.25]:25, status=bounced (host mail.naaber.local said: 554 5.7.1 Service unavailable; Client host [192.168.XXX.20] blocked using zen.spamhaus.org)'],
+ ex:'Mõne tunni pärast on sinu IP <b>mustas nimekirjas</b> (nt Spamhaus). Nüüd lükatakse tagasi ka <b>Mari ja Jaani päris kirjad</b> – kogu organisatsiooni meil on maas, kuni IP nimekirjast eemaldatakse.',ck:{tulemus:['fail','server mustas nimekirjas']},hl:{dns:'bad',naaber:'bad'}}
+].filter(Boolean),
+res:bad?{c:'bad',h:'<b>Server on avatud relee.</b> Ründaja saatis sinu kaudu rämpsposti ja nüüd on sinu IP mustas nimekirjas. Kontrolli kohe:<pre>postconf mynetworks smtpd_relay_restrictions smtpd_recipient_restrictions\n# Test väljastpoolt (nt Debianist):\nswaks --server mail.perenimi.local --from test@pank.example --to ohver@muu.example\n# Õige vastus: 554 5.7.1 ... Relay access denied</pre>'}:
+ {c:'ok',h:'<b>Rünnak peatati.</b> Port 25 võtab ilma paroolita vastu ainult kirju meie domeenile (<code>reject_unauth_destination</code>). See on ptk 10.10 <b>test 3</b>, mis <b>peab</b> ebaõnnestuma.<pre>grep "Relay access denied" /var/log/mail.log</pre>'}})});
+
+// 4. Krüptimata parool
+S.push({id:'sniff',g:'abuse',title:'Parool liigub krüptimata',toggle:true,
+intro:'Mari on kohvikus avalikus WiFis. Tema Thunderbird on seadistatud ilma TLS-ita. Samas võrgus olev pealtkuulaja (nt Wiresharkiga) püüab SMTP liiklust.',
+build:(bad)=>({cfg:bad?`<span class="k"># master.cf / main.cf – VALE</span>
+submission inet n - y - - smtpd
+  <span class="b">-o smtpd_tls_security_level=may</span>    <span class="k"># TLS ei ole kohustuslik</span>
+<span class="b">smtpd_tls_auth_only = no</span>            <span class="k"># AUTH lubatud ka ilma TLS-ita</span>`:`<span class="k"># master.cf / main.cf – ÕIGE (ptk 10.4, 10.6)</span>
+submission inet n - y - - smtpd
+  <span class="g">-o smtpd_tls_security_level=encrypt</span>
+<span class="g">smtpd_tls_auth_only = yes</span>`,
+steps:bad?[
+{f:'mari',t:'smtpd',via:['sniff'],pk:'mail',l:'EHLO (TLS-ita)',tx:[['c','C: EHLO mari-pc'],['s','S: 250-AUTH PLAIN LOGIN'],['x','   👁 pealtkuulaja näeb kõike']],
+ log:[ts(0)+'postfix/submission/smtpd[5100]: connect from unknown[10.0.0.57]'],
+ ex:'Server pakub <code>AUTH</code> käsku kohe, <b>enne STARTTLS-i</b>. Thunderbird ei käivita TLS-i ja saadab kõik lahtise tekstina.',ck:{tls:['fail','puudub']},hl:{mari:'act',sniff:'warn'}},
+{f:'mari',t:'smtpd',via:['sniff'],pk:'mail',l:'AUTH PLAIN',tx:[['c','C: AUTH PLAIN '+MARI_B64],['s','S: 235 2.7.0 Authentication successful'],['x','   👁 '+MARI_B64]],
+ log:[ts(1)+'postfix/submission/smtpd[5100]: 7A7A01: client=unknown[10.0.0.57], sasl_method=PLAIN, sasl_username=mari@perenimi.local'],
+ ex:'<code>AUTH PLAIN</code> saadab kasutajanime ja parooli <b>base64</b>-kujul. Base64 <b>ei ole krüpteering</b> – see on lihtsalt kodeering, mille saab sekundiga tagasi teisendada.',ck:{auth:['pass','mari – aga parool lekkis!']},hl:{sniff:'bad'}},
+{f:'sniff',t:'att',pk:'spam',l:'base64 -d',tx:[['x','$ echo '+MARI_B64+' | base64 -d'],['x','mari@perenimi.local mari-parool']],
+ ex:'Pealtkuulaja dekodeerib: <code>mari@perenimi.local</code> / <code>mari-parool</code>. Tal on nüüd Mari parool – ta saab lugeda Mari posti ja saata kirju Mari nimel.',hl:{att:'bad'}},
+{f:'att',t:'smtpd',pk:'spam',l:'AUTH mari',tx:[['h','--- hiljem, ründaja arvutist ---'],['c','C: AUTH PLAIN '+MARI_B64],['s','S: 235 2.7.0 Authentication successful'],['c','C: MAIL FROM:<mari@perenimi.local>'],['c','C: RCPT TO:<jaan@naaber.local> … ja veel 500 saajat'],['s','S: 250 2.0.0 Ok: queued as 8B8B02']],
+ log:[ts(3)+'postfix/submission/smtpd[5200]: 8B8B02: client=unknown[203.0.113.66], sasl_method=PLAIN, sasl_username=mari@perenimi.local'],
+ ex:'Ründaja logib sisse <b>Mari õige parooliga</b>. Serveri jaoks on see täiesti tavaline Mari – kõik kontrollid lähevad läbi.',ck:{sender:['pass','mari → mari@ (õige parool!)'],relay:['pass','sisse loginud']},hl:{smtpd:'warn'}},
+{f:'smtpd',t:'qmgr',via:['dkim'],pk:'spam',l:'DKIM allkiri',
+ log:[ts(4)+'opendkim[812]: 8B8B02: DKIM-Signature field added (s=s1, d=perenimi.local)'],
+ ex:'OpenDKIM <b>allkirjastab rämpskirja</b>, sest see tuleb sisseloginud kasutajalt meie domeenist.',ck:{dkimsign:['pass','rämpskiri allkirjastatud!']},hl:{dkim:'warn'}},
+{f:'qmgr',t:'naaber',via:['net'],pk:'spam',n:3,l:'„Mari“ rämps',
+ log:[tn(5)+'opendmarc[92]: 1C1C11: perenimi.local pass'],
+ ex:'Saaja kontrollib: SPF <b>pass</b>, DKIM <b>pass</b>, DMARC <b>pass</b> – kiri tuligi päriselt meie serverist! SPF, DKIM ja DMARC <b>ei aita, kui konto on varastatud</b>.',ck:{spf:['pass','meie server'],dkim:['pass','meie võti'],dmarc:['pass','kõik klapib']},hl:{naaber:'warn'}},
+{f:'naaber',t:'jin',pk:'spam',l:'INBOX',ex:'Õngitsuskiri jõuab Jaani postkasti Mari nimel. Jaan usaldab seda, sest see tuleb tuttavalt.',ck:{tulemus:['fail','varastatud konto saadab rämpsu']},hl:{jin:'bad'}}
+]:[
+{f:'mari',t:'smtpd',via:['sniff'],pk:'mail',l:'EHLO (TLS-ita)',tx:[['c','C: EHLO mari-pc'],['s','S: 250-STARTTLS'],['h','   (AUTH-i server ei paku – TLS puudub)']],
+ log:[ts(0)+'postfix/submission/smtpd[5100]: connect from unknown[10.0.0.57]'],
+ ex:'Server pakub ainult <code>STARTTLS</code>-i. <code>AUTH</code> käsku <b>ei paku</b>, sest <code>smtpd_tls_auth_only = yes</code>.',hl:{mari:'act',sniff:'warn'}},
+{f:'mari',t:'smtpd',via:['sniff'],pk:'mail',l:'AUTH?',tx:[['c','C: AUTH PLAIN …'],['s e','S: 503 5.5.1 Error: authentication not enabled'],['x','   👁 pealtkuulaja: parooli ei saadetud']],
+ log:['w'+ts(1)+'postfix/submission/smtpd[5100]: lost connection after AUTH from unknown[10.0.0.57]'],
+ ex:'Kui klient proovib ikka ilma TLS-ita sisse logida, keeldub server. Pordil 587 on lisaks <code>smtpd_tls_security_level=encrypt</code>: ilma TLS-ita ei saa isegi MAIL FROM-i öelda. Thunderbird näitab viga ja Mari parandab seadistuse (<b>STARTTLS</b>).',ck:{tls:['fail','klient proovis ilma'],auth:['none','server keeldus']},hl:{smtpd:'ok'}},
+{f:'mari',t:'smtpd',via:['sniff'],pk:'mail',l:'STARTTLS',tx:[['c','C: STARTTLS'],['s','S: 220 2.0.0 Ready to start TLS'],['x','   👁 \\x16\\x03\\x03\\x00\\xf4\\x8a\\x1e… (krüpteeritud)'],['c','C: AUTH PLAIN ••••••••'],['s','S: 235 2.7.0 Authentication successful']],
+ ex:'Pärast STARTTLS-i on kogu liiklus krüpteeritud. Pealtkuulaja näeb ainult suvalisi baite – parool, kirja sisu ja isegi saajad on peidetud.',ck:{tls:['pass','STARTTLS'],auth:['pass','parool krüpteeritud kanalis']},hl:{sniff:'ok',mari:'ok'}}
+],
+res:bad?{c:'bad',h:'<b>Parool lekkis ja konto on ründaja käes.</b> Tähtis õppetund: <b>SPF, DKIM ja DMARC näitasid „pass“</b>, sest kiri tuligi meie serverist. Need kaitsevad <i>võltsimise</i> eest, mitte <i>varastatud konto</i> eest. Kontrolli:<pre>postconf smtpd_tls_auth_only\npostconf -P submission/inet/smtpd_tls_security_level\n# Test: AUTH ilma TLS-ita peab ebaõnnestuma (ptk 10.10 test 6)\nswaks --server mail.perenimi.local -p 587 --auth PLAIN --auth-user mari@perenimi.local --to jaan@perenimi.local</pre>Kui parool on lekkinud: muuda kohe parool, vaata <code>grep sasl_username=mari /var/log/mail.log</code>, tühjenda järjekord <code>sudo postsuper -d ALL</code>.'}:
+ {c:'ok',h:'<b>Parool ei lekkinud.</b> <code>smtpd_tls_auth_only = yes</code> ja <code>smtpd_tls_security_level=encrypt</code> sunnivad kliendi enne parooli krüpteerima. See on ptk 10.10 <b>test 6</b>.'}})});
+
+// 5. Paroolide äraarvamine
+S.push({id:'brute',g:'abuse',title:'Paroolide äraarvamine (brute force)',toggle:true,
+intro:'Ründaja proovib pordil 587 tuhandeid levinud paroole tavaliste kasutajanimedega. Jaani parool on <code>Suvi2024</code>.',
+build:(bad)=>({cfg:bad?`<span class="k"># fail2ban – VALE</span>
+<span class="b"># fail2ban pole paigaldatud või [postfix-sasl] on välja lülitatud</span>
+<span class="k"># + nõrk parool: jaan / Suvi2024</span>`:`<span class="k"># /etc/fail2ban/jail.d/meiliserver.conf – ÕIGE (ptk 11.8)</span>
+[DEFAULT]
+<span class="g">maxretry = 5</span>
+<span class="g">findtime = 10m</span>
+<span class="g">bantime  = 1h</span>
+[postfix-sasl]
+<span class="g">enabled  = true</span>
+filter   = postfix[mode=auth]
+logpath  = /var/log/mail.log`,
+steps:[
+{f:'att',t:'smtpd',pk:'spam',n:3,l:'admin / 123456',tx:[['c','C: AUTH LOGIN admin / 123456'],['s e','S: 535 5.7.8 Error: authentication failed'],['c','C: AUTH LOGIN info / parool'],['s e','S: 535 5.7.8 Error: authentication failed'],['c','C: AUTH LOGIN jaan / jaan123'],['s e','S: 535 5.7.8 Error: authentication failed']],
+ log:['w'+ts(0)+'postfix/submission/smtpd[6100]: warning: unknown[203.0.113.66]: SASL LOGIN authentication failed: UGFzc3dvcmQ6','w'+ts(0)+'postfix/submission/smtpd[6100]: warning: unknown[203.0.113.66]: SASL LOGIN authentication failed: UGFzc3dvcmQ6','w'+ts(0)+'postfix/submission/smtpd[6100]: warning: unknown[203.0.113.66]: SASL LOGIN authentication failed: UGFzc3dvcmQ6'],
+ ex:'Ründaja proovib järjest paroole. Iga vale katse kirjutab logisse rea <code>SASL LOGIN authentication failed</code>. Postfix ise ründajat ei peata – ta lihtsalt vastab iga kord „vale“.',ck:{auth:['fail','3 valet katset']},hl:{att:'bad',smtpd:'warn'}},
+{f:'att',t:'smtpd',pk:'spam',n:3,l:'jaan / Talv2024 …',tx:[['c','C: AUTH LOGIN jaan / Talv2024'],['s e','S: 535 5.7.8 Error: authentication failed'],['c','C: AUTH LOGIN jaan / Kevad2024'],['s e','S: 535 5.7.8 Error: authentication failed']],
+ log:['w'+ts(1)+'postfix/submission/smtpd[6100]: warning: unknown[203.0.113.66]: SASL LOGIN authentication failed: UGFzc3dvcmQ6','w'+ts(1)+'postfix/submission/smtpd[6100]: warning: unknown[203.0.113.66]: SASL LOGIN authentication failed: UGFzc3dvcmQ6'],
+ ex:bad?'Katseid on juba 5, kuid keegi ei loe logi. Ründaja jätkab – tal on aega ja nimekirjas miljoneid paroole.':'Katseid on 5 jooksul 10 minuti. fail2ban loeb samal ajal <code>/var/log/mail.log</code>-i ja loeb vigu kokku…',ck:{auth:['fail','5 valet katset']},hl:{f2b:bad?'':'act'}},
+bad?{f:'att',t:'smtpd',pk:'spam',l:'jaan / Suvi2024',tx:[['h','   … 3 812 katset hiljem …'],['c','C: AUTH LOGIN jaan / Suvi2024'],['s','S: 235 2.7.0 Authentication successful'],['c','C: MAIL FROM:<jaan@perenimi.local>'],['c','C: RCPT TO:<…> × 2000'],['s','S: 250 2.0.0 Ok: queued as 9C9C03']],
+ log:[ts(4)+'postfix/submission/smtpd[6100]: 9C9C03: client=unknown[203.0.113.66], sasl_method=LOGIN, sasl_username=jaan@perenimi.local'],
+ ex:'Lõpuks arvab ründaja parooli ära. Nõrk ja ennustatav parool (<code>aastaaeg+aasta</code>) on levinud paroolide nimekirjades.',ck:{auth:['fail','parool ära arvatud!']},hl:{smtpd:'bad'}}
+:{f:'f2b',t:'att',pk:'spam',l:'BAN 1h',tx:[['h','--- fail2ban lisab tulemüüri reegli ---'],['c','C: AUTH LOGIN jaan / Suvi2024'],['s e','   (ühendus aegub – pakette ei lasta läbi)']],
+ log:['n'+ts(2)+'fail2ban.actions[701]: NOTICE  [postfix-sasl] Ban 203.0.113.66'],
+ ex:'5. vea järel lisab fail2ban tulemüüri reegli: kõik paketid IP-lt 203.0.113.66 visatakse <b>1 tunniks</b> minema. Ründaja saab tunnis proovida vaid 5 parooli – miljoni parooli proovimiseks kuluks üle 20 aasta.',ck:{f2b:['pass','203.0.113.66 blokeeritud 1 h']},hl:{f2b:'ok',att:'bad'},stop:true},
+{f:'smtpd',t:'vict',via:['dkim','qmgr','net'],pk:'spam',n:6,l:'2000 kirja',
+ log:[ts(5)+'postfix/qmgr[640]: 9C9C03: from=<jaan@perenimi.local>, size=3011, nrcpt=2000 (queue active)'],
+ ex:'Rämps läheb välja sisseloginud kasutaja nimel, DKIM-allkirjaga. Mõne tunni pärast on server mustas nimekirjas (nagu avatud relee puhul).',ck:{f2b:['fail','puudub'],tulemus:['fail','konto ja IP rikutud']},hl:{vict:'bad',qmgr:'bad'}}
+].filter(Boolean),
+res:bad?{c:'bad',h:'<b>Parool arvati ära.</b> Kaitse on kaks: tugev parool <b>ja</b> fail2ban, mis piirab katsete arvu.<pre>sudo apt install -y fail2ban          # ptk 11.8\nsudo fail2ban-client status postfix-sasl\ngrep -c "authentication failed" /var/log/mail.log</pre>'}:
+ {c:'ok',h:'<b>fail2ban peatas rünnaku.</b> Vaata blokeeritud aadresse ja vabasta vajadusel (nt kui õpilane ise parooli valesti sisestas):<pre>sudo fail2ban-client status postfix-sasl\nsudo fail2ban-client set postfix-sasl unbanip 203.0.113.66</pre>'}})});
+
+// 6. Sisseloginud kasutaja võltsib saatjat
+S.push({id:'mismatch',g:'abuse',title:'Sisseloginud kasutaja saadab võõra nime all',toggle:true,
+intro:'Jaanil on meie serveris konto <code>jaan@perenimi.local</code>. Ta (või keegi, kes varastas Jaani parooli) saadab kirja <b>direktori</b> nimel: „Kanna kohe 4 800 € sellele kontole“.',
+build:(bad)=>({cfg:bad?`<span class="k"># main.cf – VALE</span>
+smtpd_sender_restrictions = permit_mynetworks
+<span class="b"># reject_sender_login_mismatch puudub</span>
+<span class="b"># smtpd_sender_login_maps puudub</span>`:`<span class="k"># main.cf – ÕIGE (ptk 10.5)</span>
+<span class="g">smtpd_sender_login_maps = regexp:/etc/postfix/login_maps.regexp</span>
+smtpd_sender_restrictions = <span class="g">reject_sender_login_mismatch</span>, …
+<span class="k"># /etc/postfix/login_maps.regexp</span>
+/^(.*)@perenimi\\.local$/   ${1}@perenimi.local`,
+steps:[
+{f:'mari',t:'smtpd',pk:'spam',l:'AUTH jaan',tx:[['c','C: EHLO jaan-pc'],['c','C: STARTTLS'],['c','C: AUTH PLAIN (jaan@perenimi.local)'],['s','S: 235 2.7.0 Authentication successful']],
+ log:[ts(0)+'postfix/submission/smtpd[7100]: connect from unknown[192.168.XXX.55]'],
+ ex:'(Joonisel kasutame „Mari arvutit“ Jaani arvutina.) Jaan logib sisse <b>oma</b> parooliga – TLS on olemas, parool õige.',ck:{tls:['pass','STARTTLS'],auth:['pass','jaan@perenimi.local']},hl:{mari:'warn'}},
+bad?{f:'mari',t:'smtpd',pk:'spam',l:'FROM: direktor@',tx:[['c','C: MAIL FROM:<direktor@perenimi.local>'],['s','S: 250 2.1.0 Ok'],['c','C: RCPT TO:<raamatupidaja@naaber.local>'],['s','S: 250 2.1.5 Ok'],['c','C: DATA  From: Direktor <direktor@perenimi.local>'],['s','S: 250 2.0.0 Ok: queued as 6D6D04']],
+ log:[ts(1)+'postfix/submission/smtpd[7100]: 6D6D04: client=unknown[192.168.XXX.55], sasl_method=PLAIN, sasl_username=jaan@perenimi.local'],
+ ex:'Postfix <b>ei võrdle</b> sisselogitud kasutajat (<code>jaan</code>) ja saatja aadressi (<code>direktor@</code>). Logis on küll näha <code>sasl_username=jaan</code>, aga kiri läheb välja direktori nimel.',ck:{sender:['fail','jaan saadab direktor@ nimel!']},hl:{smtpd:'bad'}}
+:{f:'mari',t:'smtpd',pk:'spam',l:'FROM: direktor@',tx:[['c','C: MAIL FROM:<direktor@perenimi.local>'],['s','S: 250 2.1.0 Ok'],['c','C: RCPT TO:<raamatupidaja@naaber.local>'],['s e','S: 553 5.7.1 <direktor@perenimi.local>: Sender address rejected: not owned by user jaan@perenimi.local']],
+ log:['w'+ts(1)+'postfix/submission/smtpd[7100]: NOQUEUE: reject: RCPT from unknown[192.168.XXX.55]: 553 5.7.1 <direktor@perenimi.local>: Sender address rejected: not owned by user jaan@perenimi.local; from=<direktor@perenimi.local> to=<raamatupidaja@naaber.local> proto=ESMTP helo=<jaan-pc>'],
+ ex:'<code>reject_sender_login_mismatch</code>: Postfix vaatab <code>login_maps.regexp</code>-ist, kellele aadress <code>direktor@perenimi.local</code> kuulub → kasutajale <code>direktor@…</code>, mitte <code>jaan@…</code> → <b>553 not owned by user</b>.',ck:{sender:['pass','võõras aadress keelatud']},hl:{smtpd:'ok'},stop:true},
+{f:'smtpd',t:'dkim',pk:'spam',l:'allkirjasta',
+ log:[ts(2)+'opendkim[812]: 6D6D04: DKIM-Signature field added (s=s1, d=perenimi.local)'],
+ ex:'OpenDKIM allkirjastab kirja, sest domeen on meie oma. <b>Võltskiri saab ehtsa allkirja.</b>',ck:{dkimsign:['pass','võltskiri allkirjastatud!']},hl:{dkim:'warn'}},
+{f:'dkim',t:'naaber',via:['qmgr','net'],pk:'spam',l:'port 25',
+ log:[tn(3)+'opendmarc[92]: 2E2E22: perenimi.local pass'],
+ ex:'Saaja kontrollib SPF, DKIM ja DMARC – <b>kõik pass</b>, sest tehniliselt tuli kiri õigest serverist õige allkirjaga.',ck:{spf:['pass','meie server'],dkim:['pass','meie võti'],dmarc:['pass','klapib']},hl:{naaber:'warn'}},
+{f:'naaber',t:'jin',pk:'spam',l:'INBOX',ex:'Raamatupidaja näeb postkastis „ehtsat“ kirja direktorilt. Selline pettus (<i>CEO fraud</i>, BEC) on üks kallimaid e-posti pettusi.',ck:{tulemus:['fail','usaldusväärne võltskiri']},hl:{jin:'bad'}}
+].filter(Boolean),
+res:bad?{c:'bad',h:'<b>Siseringi võltsing õnnestus.</b> SPF/DKIM/DMARC kontrollivad ainult <b>domeeni</b>, mitte seda, milline kasutaja domeeni sees kirja saatis. Selle eest vastutab meie server.<pre>postconf smtpd_sender_login_maps smtpd_sender_restrictions\npostmap -q direktor@perenimi.local regexp:/etc/postfix/login_maps.regexp   # → direktor@perenimi.local\n# ptk 10.10 test 5 peab andma 553</pre>'}:
+ {c:'ok',h:'<b>Võltsing peatati.</b> Iga kasutaja saab saata ainult oma aadressi nimel. See on ptk 10.10 <b>test 5</b>, mis <b>peab</b> ebaõnnestuma.'}})});
+
+// 7. Võõras server võltsib meie domeeni – SPF/DKIM/DMARC
+S.push({id:'spoof',g:'abuse',title:'Võõras server võltsib meie domeeni (SPF, DKIM, DMARC)',toggle:true,
+intro:'Ründaja <b>ei kasuta meie serverit üldse</b>. Ta saadab oma serverist (203.0.113.66) kirja <code>From: mari@perenimi.local</code> otse Jaani serverisse. Ainus, mis meie poolt aitab, on <b>DNS-kirjed</b>, mille järgi saaja võltsingu ära tunneb.',
+build:(bad)=>({cfg:bad?`<span class="k"># perenimi.local tsoon – VALE</span>
+<span class="b">; SPF-kirje puudub</span>
+<span class="b">; s1._domainkey puudub (või OpenDKIM ei allkirjasta)</span>
+<span class="b">; _dmarc puudub</span>`:`<span class="k"># perenimi.local tsoon – ÕIGE (ptk 11.6)</span>
+@       TXT  <span class="g">"v=spf1 mx -all"</span>
+s1._domainkey TXT <span class="g">"v=DKIM1; k=rsa; p=MIIB…"</span>
+_dmarc  TXT  <span class="g">"v=DMARC1; p=quarantine; adkim=s; aspf=s"</span>`,
+steps:[
+{f:'att',t:'naaber',via:['net'],pk:'spam',l:'From: mari@',tx:[['h','--- ründaja server → mail.naaber.local:25 ---'],['c','C: EHLO mail.perenimi-turva.example'],['c','C: MAIL FROM:<mari@perenimi.local>'],['c','C: RCPT TO:<jaan@naaber.local>'],['c','C: DATA  From: Mari <mari@perenimi.local>'],['c','C:       Subject: Arve tasumata – vaata manust']],
+ log:[tn(0)+'postfix/smtpd[88]: connect from unknown[203.0.113.66]'],
+ ex:'SMTP lubab MAIL FROM-i ja From-päisesse kirjutada <b>ükskõik mida</b>. Ilma lisakontrollideta näeb kiri välja täpselt nagu Mari kiri.',hl:{att:'bad',naaber:'act'}},
+{f:'naaber',t:'dns',pk:'dns',l:'SPF: TXT?',
+ log:[bad?tn(1)+'policyd-spf[90]: Received-SPF: None (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=<mari@perenimi.local>':'w'+tn(1)+'policyd-spf[90]: Received-SPF: Fail (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=<mari@perenimi.local>'],
+ ex:bad?'<b>SPF</b>: domeenil <code>perenimi.local</code> pole SPF-kirjet → tulemus <b>none</b>. Saaja ei tea, millised serverid tohivad meie nimel saata, seega ei saa ta keelata ka ründajat.':'<b>SPF</b>: <code>v=spf1 mx -all</code> → lubatud on ainult <code>mail.perenimi.local</code> (192.168.XXX.20). Ründaja IP 203.0.113.66 ei ole lubatud → <b>fail</b>.',
+ ck:{spf:bad?['none','kirje puudub']:['fail','203.0.113.66 pole lubatud']},hl:{dns:'warn'}},
+{f:'naaber',t:'dns',pk:'dns',l:'DKIM?',
+ log:[tn(2)+'opendkim[91]: 3F3F33: no signature data'],
+ ex:'<b>DKIM</b>: kirjal pole allkirja, sest ründajal pole meie privaatvõtit. Ta ei saa seda ka võltsida – allkiri, mis ei klapi avaliku võtmega, annab <b>fail</b>. Ilma allkirjata on tulemus <b>none</b>.',ck:{dkim:['none','allkiri puudub']}},
+{f:'naaber',t:'dns',pk:'dns',l:'DMARC?',
+ log:[bad?tn(3)+'opendmarc[92]: 3F3F33: perenimi.local none':'w'+tn(3)+'opendmarc[92]: 3F3F33: perenimi.local fail'],
+ ex:bad?'<b>DMARC</b>: kirje puudub → saaja ei tea, mida teha, kui SPF ja DKIM ei kinnita saatjat. Vaikimisi lastakse kiri läbi.':'<b>DMARC</b>: ei SPF ega DKIM kinnita domeeni <code>perenimi.local</code> → <b>fail</b>. Meie kirje ütleb <code>p=quarantine</code>: „pane sellised kirjad rämpsposti“. Kui oleks <code>p=reject</code>, lükataks kiri kohe tagasi (<code>550 5.7.1</code>).',
+ ck:{dmarc:bad?['none','kirje puudub – pole poliitikat']:['fail','p=quarantine → rämpsposti']}},
+bad?{f:'naaber',t:'jin',pk:'spam',l:'INBOX',tx:[['h','   Authentication-Results: mail.naaber.local;'],['h','     spf=none; dkim=none; dmarc=none']],
+ ex:'Võltskiri jõuab Jaani <b>postkasti</b>. Jaan näeb saatjana „Mari“ ja avab manuse.',ck:{tulemus:['fail','võltskiri postkastis']},hl:{jin:'bad'}}
+:{f:'naaber',t:'jspam',pk:'spam',l:'Rämps',tx:[['h','   Authentication-Results: mail.naaber.local;'],['h','     spf=fail smtp.mailfrom=perenimi.local;'],['h','     dkim=none; dmarc=fail (p=quarantine)']],
+ ex:'Kiri läheb <b>rämpsposti kausta</b>. Jaan näeb ka hoiatust. Lisaks saadab Jaani server DMARC-raporti aadressile <code>rua=mailto:postmaster@perenimi.local</code> – nii saame teada, et keegi meie domeeni võltsib.',ck:{tulemus:['pass','võltsing tuvastatud']},hl:{jspam:'ok',naaber:'ok'}}
+].filter(Boolean),
+res:bad?{c:'bad',h:'<b>Domeeni võltsimine õnnestus.</b> Meie server polnud selles üldse osaline – kaitse on <b>DNS-is</b>. Ilma SPF-, DKIM- ja DMARC-kirjeteta saab igaüks saata kirju meie nimel.<pre>dig +short TXT perenimi.local                 # "v=spf1 mx -all"\ndig +short TXT s1._domainkey.perenimi.local   # "v=DKIM1; ..."\ndig +short TXT _dmarc.perenimi.local          # "v=DMARC1; p=quarantine; ..."</pre>'}:
+ {c:'ok',h:'<b>Võltsing tuvastati.</b> SPF ütleb, <b>kust</b> tohib saata, DKIM tõestab, et kiri on <b>meie allkirjaga ja muutmata</b>, DMARC ütleb, <b>mida teha</b>, kui kumbki ei klapi. Vt ptk 11.1 ja 11.6. Oma serveris saad sissetulevate kirjade SPF-kontrolli sisse lülitada ptk 11.11 järgi.'}})});
+
+// 8. Kirja muudetakse teel – DKIM
+S.push({id:'tamper',g:'abuse',title:'Kirja sisu muudetakse teel (DKIM)',toggle:true,
+intro:'Mari saadab Jaanile arve: <i>„Palun maksa kontole EE12 3456 …“</i>. Teel olev rikutud vaheserver (või pealtkuulaja) muudab kontonumbri ründaja omaks.',
+build:(bad)=>({cfg:bad?`<span class="k"># main.cf – VALE</span>
+<span class="b"># smtpd_milters puudub – OpenDKIM ei allkirjasta</span>
+<span class="k"># (DNS-is võib DKIM-kirje isegi olemas olla)</span>`:`<span class="k"># main.cf – ÕIGE (ptk 11.5)</span>
+<span class="g">smtpd_milters = inet:localhost:8891</span>
+<span class="g">non_smtpd_milters = $smtpd_milters</span>
+milter_default_action = accept`,
+steps:[
+{f:'mari',t:'smtpd',pk:'mail',l:'587 + TLS + parool',tx:[['c','C: MAIL FROM:<mari@perenimi.local>'],['c','C: RCPT TO:<jaan@naaber.local>'],['c','C: DATA  Palun maksa kontole EE12 3456 7890 1234'],['s','S: 250 2.0.0 Ok: queued as 4D4D05']],
+ ex:'Mari saadab arve tavapäraselt – TLS, parool, saatja kontroll on korras.',ck:{auth:['pass','mari'],sender:['pass','mari@']},hl:{mari:'act',smtpd:'ok'}},
+{f:'smtpd',t:'qmgr',via:['dkim'],pk:'mail',l:bad?'allkirjata':'DKIM allkiri',
+ log:[bad?ts(1)+'postfix/qmgr[640]: 4D4D05: from=<mari@perenimi.local>, size=1290, nrcpt=1 (queue active)':ts(1)+'opendkim[812]: 4D4D05: DKIM-Signature field added (s=s1, d=perenimi.local)'],
+ ex:bad?'OpenDKIM pole Postfixiga ühendatud – kiri läheb välja <b>ilma allkirjata</b>.':'OpenDKIM arvutab sisu räsi <code>bh=</code> (body hash) ja allkirjastab selle. Iga muudatus sisus muudab räsi.',ck:{dkimsign:bad?['fail','allkiri puudub']:['pass','bh=Xr4… b=kL9q…']},hl:{dkim:bad?'bad':'ok'}},
+{f:'qmgr',t:'net',pk:'mail',l:'teel …',
+ ex:'Kiri liigub läbi interneti (või relay-serveri, ptk 13).',hl:{net:'act'}},
+{f:'net',t:'net',pk:'none',l:'',tx:[['x','   ✎ EE12 3456 7890 1234  →  EE99 0000 6666 0000']],
+ ex:'Ründaja muudab teel kirja sisu: <b>kontonumber vahetatakse</b>. Kõik muu – saatja, teema, kujundus – jääb samaks.',hl:{net:'bad'}},
+{f:'net',t:'naaber',pk:'spam',l:'port 25',
+ log:[bad?tn(4)+'opendkim[91]: 5A5A44: no signature data':'w'+tn(4)+'opendkim[91]: 5A5A44: bad signature data (body hash did not verify)'],
+ ex:bad?'Saaja kontrollib DKIM-i: allkirja pole → <b>none</b>. Ta ei saa kuidagi teada, et sisu muudeti.':'Saaja arvutab sisu räsi uuesti – see <b>ei klapi</b> allkirjas olevaga → <b>dkim=fail (body hash did not verify)</b>.',
+ ck:{dkim:bad?['none','allkiri puudub']:['fail','body hash did not verify']},hl:{naaber:'act'}},
+bad?{f:'naaber',t:'jin',pk:'spam',l:'INBOX',ex:'Jaan saab „Mari arve“ ründaja kontonumbriga ja maksab.',ck:{dmarc:['none','ei aita – DKIM puudub'],tulemus:['fail','muudetud kiri postkastis']},hl:{jin:'bad'}}
+:{f:'naaber',t:'jspam',pk:'spam',l:'Rämps + hoiatus',ex:'DKIM fail; kui ka SPF ei klapi (kiri tuli võõralt vaheserverilt), on DMARC <b>fail</b> → rämpsposti koos hoiatusega. Jaan ei maksa.',ck:{dmarc:['fail','p=quarantine'],tulemus:['pass','muudatus tuvastatud']},hl:{jspam:'ok',naaber:'ok'}}
+].filter(Boolean),
+res:bad?{c:'bad',h:'<b>Muudetud kiri jõudis kohale.</b> Ilma DKIM-allkirjata ei saa saaja kontrollida, kas sisu on muutmata. Kontrolli, et OpenDKIM allkirjastab:<pre>postconf smtpd_milters non_smtpd_milters\ngrep "DKIM-Signature field added" /var/log/mail.log\nsudo opendkim-testkey -d perenimi.local -s s1 -vvv   # key OK</pre>'}:
+ {c:'ok',h:'<b>Muudatus tuvastati.</b> DKIM kaitseb kirja <b>tervikluse</b> eest: iga muudatus allkirjastatud päistes või sisus rikub allkirja. TLS kaitseb ainult üht lõiku (server → server), DKIM kaitseb kirja kogu teekonna vältel.'}})});
+
+// ---------- Mootor ----------
+const CHK={tls:'TLS',auth:'Sisselogimine',sender:'Saatja kontroll',relay:'Relee kontroll',f2b:'fail2ban',dkimsign:'DKIM allkiri (meie)',ptr:'PTR (saaja)',spf:'SPF (saaja)',dkim:'DKIM (saaja)',dmarc:'DMARC (saaja)',tulemus:'Tulemus'};
+const ST={pass:['pass','✓ pass'],fail:['fail','✗ fail'],none:['none','– none']};
+let cur=S[0],bad=true,data=null,idx=-1,playing=false,busy=false,token=0;
+const $=id=>document.getElementById(id);
+
+function mkBtns(){for(const s of S){const b=document.createElement('button');b.textContent=s.title;b.onclick=()=>load(s);s.btn=b;$(s.g==='norm'?'sNorm':'sAbuse').appendChild(b)}}
+function load(s){cur=s;for(const x of S)x.btn.classList.toggle('on',x===s);$('tog').classList.toggle('hide',!s.toggle);
+ $('intro').innerHTML=s.intro;rebuild()}
+function rebuild(){token++;playing=false;busy=false;$('bPlay').textContent='▶ Mängi';gP.innerHTML='';
+ data=cur.build(cur.toggle?bad:false);idx=-1;
+ {const k=data.steps.findIndex(x=>x.stop);if(k>=0)data.steps=data.steps.slice(0,k+1)}
+ $('cfg').innerHTML=data.cfg;
+ document.querySelectorAll('#tog button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===bad));
+ // kasutatud sõlmed
+ const used=new Set();for(const st of data.steps){used.add(st.f);used.add(st.t);(st.via||[]).forEach(v=>used.add(v))}
+ if(used.has('jin')||used.has('jspam')){used.add('jin');used.add('jspam')}
+ for(const k in N){nodeEl[k].classList.toggle('dim',!used.has(k));nodeEl[k].classList.toggle('hidden',k==='sniff'&&!used.has('sniff'))}
+ // servad
+ gEdges.innerHTML='';const seen=new Set();
+ for(const st of data.steps){const pts=[st.f,...(st.via||[]),st.t];for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(a===b)continue;const key=[a,b].sort().join('-');if(seen.has(key))continue;seen.add(key);
+  const p=C(a),q=C(b);el('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,class:'edge','data-k':key},gEdges)}}
+ render()}
+function render(){
+ const tr=$('tr'),lg=$('log'),ck=$('chk');tr.innerHTML='';lg.innerHTML='';
+ const checks={},cls={};
+ for(let i=0;i<=idx;i++){const st=data.steps[i];
+  (st.tx||[]).forEach(([c,t])=>{const d=document.createElement('div');d.className=c;d.textContent=t;tr.appendChild(d)});
+  (st.log||[]).forEach(l=>{const d=document.createElement('div');let t=l;if(l.startsWith('wNov')){d.className='w';t=l.slice(1)}else if(l.startsWith('nNov')){d.className='n';t=l.slice(1)}d.textContent=t;lg.appendChild(d)});
+  Object.assign(checks,st.ck||{});
+  for(const k in (st.hl||{}))cls[k]=st.hl[k]}
+ tr.scrollTop=tr.scrollHeight;lg.scrollTop=lg.scrollHeight;
+ for(const k in N){nodeEl[k].classList.remove('act','ok','bad','warn');if(cls[k])nodeEl[k].classList.add(cls[k])}
+ if(idx>=0){const st=data.steps[idx];[st.f,st.t].forEach(k=>{if(!cls[k])nodeEl[k].classList.add('act')})}
+ ck.innerHTML='';const keys=Object.keys(CHK).filter(k=>checks[k]);
+ if(!keys.length)ck.innerHTML='<tr><td colspan="2" style="color:var(--quiet);font-weight:400">Kontrolle pole veel tehtud.</td></tr>';
+ for(const k of keys){const [s,t]=checks[k];const tr2=document.createElement('tr');tr2.innerHTML='<td>'+CHK[k]+'</td><td><span class="'+ST[s][0]+'">'+ST[s][1]+'</span> '+H(t)+'</td>';ck.appendChild(tr2)}
+ $('ex').innerHTML=idx<0?'Vajuta <b>▶ Mängi</b> või <b>Samm ▶</b>.':data.steps[idx].ex;
+ const last=idx===data.steps.length-1;const r=$('res');r.className='res'+(last?' show '+data.res.c:'');r.innerHTML=last?data.res.h:'';
+ $('stepno').textContent='Samm '+(idx+1)+' / '+data.steps.length;
+ $('bBack').disabled=idx<0;$('bNext').disabled=last;
+ // aktiivsed servad
+ gEdges.querySelectorAll('line').forEach(l=>l.classList.remove('hot','bad'));
+ if(idx>=0){const st=data.steps[idx];const pts=[st.f,...(st.via||[]),st.t];const isBad=st.pk==='spam';
+  for(let i=0;i<pts.length-1;i++){const k=[pts[i],pts[i+1]].sort().join('-');const l=gEdges.querySelector('[data-k="'+k+'"]');if(l){l.classList.add('hot');if(isBad)l.classList.add('bad')}}}
+}
+const COL={mail:'var(--acc)',spam:'var(--bad)',dns:'var(--warn)',int:'var(--ok)'};
+function packet(type,label){const g=el('g',{class:'pk'},gP);const c=COL[type];
+ if(type==='dns'){el('circle',{r:11,fill:c},g);const t=el('text',{y:4,'text-anchor':'middle',fill:'#fff'},g);t.textContent='?'}
+ else if(type==='int'){el('circle',{r:9,fill:c},g);const t=el('text',{y:4,'text-anchor':'middle',fill:'#fff'},g);t.textContent='⚿'}
+ else{el('rect',{x:-15,y:-10,width:30,height:20,rx:2,fill:c},g);el('path',{d:'M-15,-10 L0,3 L15,-10',stroke:'#fff','stroke-width':1.6,fill:'none'},g)}
+ if(label){const w=label.length*6.6+12;el('rect',{x:16,y:-26,width:w,height:18,rx:5,class:'pkl'},g);const t=el('text',{x:22,y:-13,fill:c},g);t.textContent=label}
+ return g}
+function anim(st,tk){return new Promise(res=>{
+ if(st.pk==='none'||st.f===st.t){setTimeout(res,500/spd());return}
+ const pts=[st.f,...(st.via||[]),st.t].map(C);const lens=[];let tot=0;for(let i=0;i<pts.length-1;i++){const d=Math.hypot(pts[i+1].x-pts[i].x,pts[i+1].y-pts[i].y);lens.push(d);tot+=d}
+ const n=st.n||1;const gs=[];for(let i=0;i<n;i++)gs.push(packet(st.pk,i===0?st.l:''));
+ const dur=Math.max(900,tot*3.2)/spd();const lag=180/spd();const t0=performance.now();
+ function pos(f){let d=f*tot;for(let i=0;i<lens.length;i++){if(d<=lens[i]||i===lens.length-1){const r=lens[i]?Math.min(1,d/lens[i]):1;return{x:pts[i].x+(pts[i+1].x-pts[i].x)*r,y:pts[i].y+(pts[i+1].y-pts[i].y)*r}}d-=lens[i]}}
+ function frame(now){if(tk!==token){gs.forEach(g=>g.remove());return res()}
+  let done=true;gs.forEach((g,i)=>{let f=(now-t0-i*lag)/dur;if(f<1)done=false;f=Math.max(0,Math.min(1,f));const e=f<.5?2*f*f:1-Math.pow(-2*f+2,2)/2;const p=pos(e);g.setAttribute('transform','translate('+p.x+','+p.y+')')});
+  if(!done)requestAnimationFrame(frame);else{setTimeout(()=>{gs.forEach(g=>g.remove());res()},250/spd())}}
+ requestAnimationFrame(frame)})}
+const spd=()=>parseFloat($('spd').value);
+async function step(){if(busy||idx>=data.steps.length-1)return false;busy=true;const tk=token;const st=data.steps[idx+1];
+ // näita aktiivset serva enne liikumist
+ idx++;render();idx--;
+ await anim(st,tk);if(tk!==token)return false;idx++;render();busy=false;return true}
+async function play(){if(playing){playing=false;$('bPlay').textContent='▶ Mängi';return}
+ if(idx>=data.steps.length-1){idx=-1;render()}
+ playing=true;$('bPlay').textContent='⏸ Paus';const tk=token;
+ while(playing&&tk===token&&idx<data.steps.length-1){const ok=await step();if(!ok)break;await new Promise(r=>setTimeout(r,1300/spd()))}
+ if(tk===token){playing=false;$('bPlay').textContent='▶ Mängi'}}
+$('bPlay').onclick=play;
+$('bNext').onclick=()=>{if(playing){playing=false;$('bPlay').textContent='▶ Mängi'}step()};
+$('bBack').onclick=()=>{token++;playing=false;busy=false;gP.innerHTML='';$('bPlay').textContent='▶ Mängi';if(idx>=0)idx--;render()};
+$('bReset').onclick=()=>rebuild();
+document.querySelectorAll('#tog button').forEach(b=>b.onclick=()=>{bad=b.dataset.v==='1';rebuild()});
+mkBtns();load(S[0]);
+</script>
+</body>
+</html>
