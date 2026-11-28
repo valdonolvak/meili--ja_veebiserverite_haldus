@@ -782,6 +782,122 @@ curl -s --url "imaps://mail.perenimi.local/INBOX" -u mari -X "SEARCH ALL"
 sudo doveadm mailbox list -u mari         # INBOX, Drafts, Sent, Junk, Trash
 ```
 
+### 10.10a Sissetulevate kirjade vaatamine ja lugemine käsurealt
+
+Testide ajal on kõige mugavam kirju vaadata otse Ubuntu käsurealt – Roundcube (peatükk 12) pole selleks vajalik. Allpool on neli viisi, lihtsamast keerukamani. Näidetes on kasutaja `mari`.
+
+#### Viis 1: postkasti failid (Maildir)
+
+Iga kiri on Maildir-is **eraldi tekstifail**. Kaustad:
+
+| Kaust | Mis seal on |
+| --- | --- |
+| `~/Maildir/new/` | uued, **lugemata** kirjad (keegi pole postkasti veel avanud) |
+| `~/Maildir/cur/` | kirjad, mida mõni klient (IMAP, `mail`) on juba näinud |
+| `~/Maildir/tmp/` | pooleli kirjad kirjutamise ajal – tavaliselt tühi |
+| `~/Maildir/.Sent/`, `.Drafts/` … | alamkaustad (saadetud, mustandid jne) |
+
+```bash
+# Mitu kirja on lugemata ja mitu loetud?
+sudo ls /home/mari/Maildir/new/ | wc -l
+sudo ls /home/mari/Maildir/cur/ | wc -l
+
+# Uusimad kirjad (failinimi = aeg + unikaalne id + serveri nimi)
+sudo ls -lt /home/mari/Maildir/new/ /home/mari/Maildir/cur/ | head
+
+# Kõigi kirjade saatja ja teema korraga
+sudo grep -H -m2 -E '^(From|Subject):' /home/mari/Maildir/new/* /home/mari/Maildir/cur/* 2>/dev/null
+
+# Loe uusim kiri tervikuna (päised + sisu)
+sudo bash -c 'less "$(ls -t /home/mari/Maildir/new/* /home/mari/Maildir/cur/* 2>/dev/null | head -1)"'
+```
+
+`less`-ist väljud klahviga `q`. Faile **ära muuda ega kustuta käsitsi**, kui Dovecot töötab – kasuta selleks viise 2 või 3.
+
+> Täpitähtedega teema näeb failis välja nt `Subject: =?UTF-8?Q?Tere_t=C3=A4pit=C3=A4htedega?=`. See on MIME-kodeering (päises tohivad olla ainult ASCII-märgid); meiliklient ja viisid 2–3 näitavad seda tavalise tekstina.
+
+#### Viis 2: `doveadm` – Dovecoti enda tööriist (soovitatav)
+
+`doveadm` loeb postkasti **Dovecoti kaudu**, nii nagu IMAP-klient seda näeks. Kasutaja parooli pole vaja, piisab `sudo`-st.
+
+```bash
+# Kaustad ja kirjade arv
+sudo doveadm mailbox status -u mari 'messages unseen' INBOX
+# INBOX messages=5 unseen=2
+
+# Kirjade nimekiri: number (uid), saabumise aeg, saatja, teema
+sudo doveadm fetch -u mari 'uid date.received hdr.from hdr.subject' mailbox INBOX ALL
+
+# Ainult lugemata kirjad
+sudo doveadm fetch -u mari 'uid hdr.from hdr.subject' mailbox INBOX UNSEEN
+
+# Loe kiri, mille uid on 3: ainult sisu või kogu kiri koos päistega
+sudo doveadm fetch -u mari 'body' mailbox INBOX uid 3
+sudo doveadm fetch -u mari 'text' mailbox INBOX uid 3
+
+# Märgi loetuks / kustuta
+sudo doveadm flags add -u mari '\Seen' mailbox INBOX uid 3
+sudo doveadm expunge -u mari mailbox INBOX uid 3
+```
+
+| Osa | Tähendus |
+| --- | --- |
+| `-u mari` | kelle postkasti vaatame |
+| `'uid hdr.from hdr.subject'` | mida näidata: kirja number, päis `From`, päis `Subject` (`hdr.` + mis tahes päise nimi) |
+| `mailbox INBOX` | mis kaustast |
+| `ALL` / `UNSEEN` / `uid 3` | otsingutingimus: kõik / lugemata / kiri, mille `uid` on 3 (samad tingimused nagu IMAP-i `SEARCH`-is) |
+
+`uid` on kirja püsiv number postkastis. See ei pruugi alata 1-st ega kattuda järjekorranumbriga – võta õige `uid` eelmise käsu nimekirjast.
+| `body` / `text` | ainult kirja sisu / kogu kiri koos päistega |
+
+#### Viis 3: käsk `mail` (interaktiivne, nagu lihtne meiliklient)
+
+`mail` (pakett `mailutils`, paigaldati 10.2-s) avab postkasti menüüga. Käivita see **Mari nimel**, et failiõigused jääksid korda:
+
+```bash
+sudo -u mari mail -f maildir:/home/mari/Maildir
+```
+
+```text
+"/home/mari/Maildir": 5 messages 2 new
+>N   4 jaan@perenimi.local  Sat Nov 28 10:12  14/432   Tere Mari
+ N   5 root@perenimi.local  Sat Nov 28 10:15  12/398   Test
+?
+```
+
+Käsud `?` viiba järel:
+
+| Käsk | Tähendus |
+| --- | --- |
+| `Enter` või `4` | loe järgmine / kiri nr 4 |
+| `h` | näita kirjade nimekirja uuesti |
+| `d 4` | kustuta kiri nr 4 |
+| `r` | vasta loetud kirjale |
+| `q` | välju (salvestab muudatused) |
+| `x` | välju ilma muudatusi salvestamata |
+
+Pärast lugemist liigub kiri kaustast `new/` kausta `cur/` – nii näeb ka viis 1, et kiri on loetud.
+
+#### Viis 4: IMAP-iga üle võrgu (`curl`)
+
+Nii loeb kirju päris meiliklient: TLS-iga, kasutajanime ja parooliga pordil 993. See tõestab, et IMAP töötab (vt ka test 8). Võib käivitada ka **Debianist** või Windowsi PowerShellist (`curl.exe`).
+
+```bash
+# Kirjade numbrid
+curl -s --url "imaps://mail.perenimi.local/INBOX" -u mari -X "SEARCH ALL"
+# * SEARCH 1 2 3 4 5
+
+# Lugemata kirjade numbrid
+curl -s --url "imaps://mail.perenimi.local/INBOX" -u mari -X "SEARCH UNSEEN"
+
+# Loe kiri nr 4 tervikuna
+curl -s --url "imaps://mail.perenimi.local/INBOX;UID=4" -u mari
+```
+
+`curl` küsib Mari parooli. Kui kasutad 10.4 **ajutist** serti (labori CA-d pole), lisa `-k` (`curl -sk …`), muidu annab `curl` sertifikaadi vea.
+
+> **Milline viis millal?** Kiire kontroll „kas kiri jõudis?“ → viis 1 või 2. Kirja lugemine nagu kasutaja → viis 3. „Kas klient saab IMAP-iga ligi?“ → viis 4.
+
 ### 10.11 Kirja päiste lugemine
 
 ```bash
