@@ -270,6 +270,136 @@ postfix/lmtp[…]: …: to=<jaan@perenimi.local>, relay=mail.perenimi.local[priv
 
 Pane tähele: Postfixi jaoks on klient **Ubuntu ise** (Roundcube), mitte Windows – Windows räägib ainult HTTPS-i Apache'iga.
 
+#### Kui sisselogimine ei õnnestu – vaata kõigepealt Roundcube'i vealogi
+
+Brauseris näitab Roundcube ainult lühikest teadet („Sisselogimine ebaõnnestus“ või „Ei õnnestunud IMAP serveriga ühendust luua“). **Tegelik põhjus on alati kirjas Ubuntu failis `/var/log/roundcube/errors.log`.** Ära hakka seadistust huupi muutma – loe enne logi.
+
+**Ubuntu:**
+
+```bash
+# Viimased read
+sudo tail -20 /var/log/roundcube/errors.log
+
+# Jälgi logi otse: käivita see, siis proovi Windowsis sisse logida ja vaata, mis rida tekib
+sudo tail -f /var/log/roundcube/errors.log          # välju Ctrl+C
+
+# Ainult sisselogimise vead
+sudo grep "Login failed" /var/log/roundcube/errors.log | tail -5
+```
+
+Logirida on pikk, aga seda saab lugeda tükkhaaval. Näide päris laborist:
+
+```text
+[28-Nov-2026 09:25:32 +0000]: <97p3r6td> IMAP Error: Login failed for mari@kaasik.local
+against mail.kaasik.local from 192.168.16.51. Could not connect to ssl://mail.kaasik.local:993:
+php_network_getaddresses: getaddrinfo for mail.kaasik.local failed: Name or service not known
+in /usr/share/roundcube/program/lib/Roundcube/rcube_imap.php on line 211
+```
+
+| Logi osa | Tähendus |
+| --- | --- |
+| `[28-Nov-2026 09:25:32 +0000]` | aeg **UTC-s** (Eesti aeg = +2 h talvel) |
+| `<97p3r6td>` | brauseri sessiooni ID – sama ID-ga read on sama katse |
+| `IMAP Error: Login failed for mari@kaasik.local` | kes proovis sisse logida – **see ei tähenda veel, et parool oli vale** |
+| `against mail.kaasik.local` | millise IMAP-serveriga Roundcube ühenduda proovis (`imap_host`, 12.3) |
+| `from 192.168.16.51` | brauseri (Windowsi) IP-aadress |
+| `Could not connect to ssl://mail.kaasik.local:993:` | **ühendus ei tekkinudki** – Dovecotini ei jõutud |
+| `getaddrinfo … failed: Name or service not known` | **põhjus:** Ubuntu ei leia nimele IP-aadressi (nimelahenduse viga) |
+| `in /usr/share/roundcube/…rcube_imap.php on line 211` | koht Roundcube'i koodis – vigade otsimisel pole oluline |
+
+**Kõige tähtsam on rea lõpp** – pärast `Could not connect …:` või `Login failed …` tulev osa. Selle järgi vali allolevast tabelist õige lahendus:
+
+| Rea lõpus | Mis on valesti | Kuhu vaadata |
+| --- | --- | --- |
+| `getaddrinfo … failed: Name or service not known` | **nimelahendus** – Ubuntu ei leia `mail.perenimi.local`-i | allpool „Nimelahenduse viga“ |
+| `Unknown reason`, `certificate verify failed`, `self-signed certificate` | **sert** – Ubuntu ei usalda Dovecoti serti | allpool „Ei õnnestunud IMAP serveriga ühendust luua“ |
+| `Connection refused` | Dovecot ei kuula seda porti (ei tööta või vale port) | allpool „Ei õnnestunud IMAP serveriga ühendust luua“ |
+| `Connection timed out` | tulemüür või vale IP | `sudo ufw status`, `getent hosts mail.perenimi.local` |
+| `AUTHENTICATIONFAILED` / `Authentication failed` | ühendus **töötab**, vale on kasutajanimi või parool | `sudo doveadm auth test mari`, vajadusel `sudo passwd mari` |
+| `SMTP Error … (530/535)` (kirja saatmisel) | Roundcube ei saa Postfixi pordil 587 sisse logida | 12.3 `smtp_host`, `smtp_user`, `smtp_pass` |
+
+> **Kui `errors.log` on tühi või puudub**, vaata Apache'i ja Dovecoti logi:
+> ```bash
+> sudo tail -20 /var/log/apache2/mail.perenimi.local_error.log    # PHP vead, valed õigused
+> sudo journalctl -u dovecot -n 20 --no-pager                      # kas Dovecot nägi ühendust
+> sudo grep dovecot /var/log/mail.log | tail -10                  # imap-login: Login / auth failed
+> ```
+> Kui Dovecoti logis pole sel ajal **ühtegi** rida, ei jõudnud Roundcube Dovecotini üldse (nimi, sert, port või tulemüür). Kui seal on `auth failed`, on viga paroolis.
+
+#### Nimelahenduse viga: `getaddrinfo … Name or service not known`
+
+Roundcube ühendub aadressile `ssl://mail.perenimi.local:993`. Selleks peab **Ubuntu ise** teadma, mis IP-aadress sellel nimel on. Nime otsitakse selles järjekorras:
+
+1. fail `/etc/hosts` (2.6, 10.2);
+2. DNS-server, mis on kirjas netplanis (2.5) → Debiani BIND9 (`192.168.XXX.10`, peatükk 3).
+
+Kui kumbki ei vasta, tuleb `Name or service not known`. Windowsi brauseris võib leht samal ajal avaneda (Windows küsib nime ise DNS-ist), seega **viga on Ubuntu enda seadistuses**.
+
+**1. Kontrolli Ubuntus samm-sammult:**
+
+```bash
+getent hosts mail.perenimi.local          # PEAB andma: 192.168.XXX.20  mail.perenimi.local
+```
+
+Kui see on tühi, otsi põhjus:
+
+```bash
+grep mail /etc/hosts                       # kas /etc/hosts-is on rida?
+resolvectl status | grep -A2 "DNS Servers" # milline DNS-server on kasutusel? peab olema 192.168.XXX.10
+resolvectl query mail.perenimi.local       # kas systemd-resolved leiab nime?
+dig +short mail.perenimi.local @192.168.XXX.10   # kas Debiani DNS teab nime?
+ping -c1 192.168.XXX.10                    # kas Debian on üldse kättesaadav?
+```
+
+**2. Paranda vastavalt sellele, mis kontrollist välja tuli:**
+
+| Kontrolli tulemus | Põhjus | Parandus |
+| --- | --- | --- |
+| `resolvectl` näitab muud DNS-serverit (nt `8.8.8.8`, `192.168.XXX.1`, ruuteri aadress) või mitte midagi | **netplanis on vale nimeserver** | parandus A |
+| `dig @192.168.XXX.10` vastab, aga `resolvectl query` ütleb `No appropriate name servers` | `.local` läheb mDNS-i, mitte BIND-ile | `sudo resolvectl domain ens18 perenimi.local '~local'` (vt 2.5) või netplanis `search: [perenimi.local]` |
+| `dig @192.168.XXX.10` ei vasta midagi | Debiani tsoonis pole `mail` kirjet või BIND ei laadinud tsooni | parandus B |
+| `ping 192.168.XXX.10` ei vasta | võrguühendus Debianiga puudub | kontrolli mõlema masina IP-sid ja Proxmoxi vneti |
+
+**Parandus A – nimeserver netplanis** (sama mis 2.5):
+
+```bash
+ls /etc/netplan/                           # vaata faili nime
+sudo nano /etc/netplan/50-labor.yaml
+```
+
+```yaml
+      nameservers:
+        addresses: [192.168.XXX.10]
+        search: [perenimi.local]
+```
+
+```bash
+sudo netplan try                           # kinnita Enteriga
+resolvectl status ens18                    # DNS Servers: 192.168.XXX.10, DNS Domain: perenimi.local
+getent hosts mail.perenimi.local           # 192.168.XXX.20  mail.perenimi.local
+```
+
+> Kui Ubuntu on *cloud-init* tõmmisest, võib cloud-init netplani taaskäivitusel üle kirjutada – keela see (vt 2.5).
+
+**Parandus B – kirje puudub Debiani DNS-is** (Debianis, peatükk 3):
+
+```bash
+grep -n mail /etc/bind/zones/db.perenimi.local     # kas "mail IN A 192.168.XXX.20" on olemas?
+sudo named-checkzone perenimi.local /etc/bind/zones/db.perenimi.local
+sudo rndc reload                                   # pärast muutmist – ära unusta seerianumbrit suurendada!
+```
+
+**Lisakindlus (soovitatav): `/etc/hosts` Ubuntus.** Kui rida on olemas, leiab Ubuntu oma nime ka siis, kui DNS ajutiselt ei tööta:
+
+```bash
+echo "192.168.XXX.20  mail.perenimi.local mail" | sudo tee -a /etc/hosts   # ainult siis, kui rida veel puudub!
+sudo systemctl restart postfix             # muidu: "/etc/hosts and /var/spool/postfix/etc/hosts differ"
+```
+
+**3. Proovi uuesti.** Kui `getent hosts mail.perenimi.local` annab õige IP, logi Windowsis Roundcube'i uuesti sisse. Apache'it ega Roundcube'i pole vaja taaskäivitada – PHP otsib nime iga ühenduse juures uuesti. Kontrolli logi: `sudo tail -3 /var/log/roundcube/errors.log` – uut `getaddrinfo` rida ei tohi tekkida.
+
+> **Ära „paranda“ seda nii, et kirjutad 12.3-s `imap_host` väärtuseks `localhost` või IP-aadressi.** Nimelahenduse viga kaob, aga kohe tuleb uus: sert on tehtud nimele `mail.perenimi.local`, mitte `localhost`-ile, ja TLS-kontroll ebaõnnestub (`Unknown reason`). Paranda nimelahendus, mitte Roundcube'i seadistus.
+
 #### Kui sisselogimisel tuleb „Ei õnnestunud IMAP serveriga ühendust luua“
 
 Roundcube ei jõudnud Dovecotini või ei usaldanud selle serti. Parool pole siin süüdi – vale parooli korral oleks teade „Sisselogimine ebaõnnestus“. Vaata kõigepealt, mida Roundcube logis ütleb:
@@ -285,7 +415,7 @@ sudo tail -5 /var/log/roundcube/errors.log
 | `Could not connect to ssl://mail.perenimi.local:993: Unknown reason` või `certificate verify failed` / `self-signed certificate` | Dovecotil on **ajutine isesigneeritud sert** (10.4) või Ubuntu ei usalda labori CA-d | tee peatükk 8 (8.8–8.10 ja 8.14) – **õige lahendus**; ajutiselt vt allpool |
 | `Connection refused` … `:143` | `imap_host` on endiselt `localhost:143`, aga port 143 on Dovecotis suletud (10.7) | 12.3: `imap_host = ['ssl://mail.perenimi.local:993']` |
 | `Connection refused` … `:993` | Dovecot ei tööta | `sudo systemctl status dovecot`, `sudo ss -tlnp \| grep 993` |
-| `getaddrinfo failed` / `Name or service not known` | Ubuntu ei leia nime `mail.perenimi.local` | `getent hosts mail.perenimi.local` peab andma `192.168.XXX.20` (2.6, 3.6) |
+| `getaddrinfo failed` / `Name or service not known` | Ubuntu ei leia nime `mail.perenimi.local` | vt eespool „Nimelahenduse viga“ |
 
 Kontrolli sama ühendust käsurealt – see teeb täpselt seda, mida Roundcube:
 
