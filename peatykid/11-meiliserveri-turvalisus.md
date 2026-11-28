@@ -6,6 +6,24 @@ Peatükis 10 tehtud server on juba **suletud releega**, **krüpteeritud ühendus
 
 *Joonis 11.1: Kaitsekihid ja kus need laboris seadistatakse*
 
+### 11.0 Mida saab laboris kontrollida
+
+SPF-i, DKIM-i ja DMARC-i kontrollib alati **vastuvõttev** server. Laboris on meie domeen `perenimi.local` ainult laborivõrgus ja kirjad liiguvad meie enda serveris, seega mõne osa töö on näha ainult siis, kui keegi kirja „väljastpoolt“ toob. Selle rolli saab laboris **Debian**: ta saadab `swaks`-iga pordile 25 kirju nagu võõras meiliserver.
+
+| Osa | Laboris | Kuidas kontrollid |
+| --- | --- | --- |
+| DKIM allkiri väljaminevatele kirjadele | **töötab täielikult** | kirjas on päis `DKIM-Signature` (11.5, 11.7) |
+| DKIM avalik võti DNS-is | **töötab täielikult** | `opendkim-testkey` → `key OK` (11.7) |
+| DKIM allkirja kehtivus ja kirja muutmine | **töötab täielikult** | `opendkim-testmsg` – muudetud kiri annab `Bad signature` (11.7) |
+| SPF ja DMARC kirjed DNS-is | **töötab täielikult** | `dig +short TXT …` Debianis (11.6) |
+| SPF-kontroll sissetulevale kirjale | töötab, kui teed 11.11 | Debian võltsib saatjat `mari@perenimi.local` → `550 5.7.23 … SPF fail` |
+| DMARC-kontroll sissetulevale kirjale | töötab, kui teed 11.11 | Debian võltsib `From:` päist → kiri jääb karantiini (`postqueue -p`) |
+| fail2ban | **töötab täielikult** | Debianist 6 vale parooli → IP blokeeritakse (11.8) |
+| DMARC raportid (`rua=`) | **ei tööta** | raporteid saadavad suured postiteenused (nt Gmail) neile, kelle domeen on internetis |
+| Välised testid (mail-tester.com, Gmaili „Show original“) | **ei tööta** | `.local` domeen ja `192.168.` aadressid pole internetist nähtavad |
+
+> Ubuntu peab leidma `.local` nimed **DNS-ist** (Debiani BIND), mitte mDNS-ist. Kontroll Ubuntus: `resolvectl query -t TXT perenimi.local` peab näitama SPF-kirjet (pärast 11.6). Kui tuleb viga, vaata 2.5 (`nameservers` ja `search: [perenimi.local]` netplanis).
+
 ### 11.1 Miks SPF, DKIM ja DMARC?
 
 SMTP-s võib igaüks kirjutada `MAIL FROM:<direktor@pank.ee>` ja `From: direktor@pank.ee` – protokoll seda ei kontrolli. Nii tehakse õngitsuskirju (*phishing*). Kolm DNS-põhist mehhanismi lasevad vastuvõtjal kontrollida, kas kiri tuli päriselt domeeni omanikult.
@@ -82,8 +100,8 @@ sudo nano /etc/opendkim/trusted.hosts
 
 ```text
 127.0.0.1
+::1
 localhost
-192.168.XXX.0/24
 ```
 
 | Fail | Küsimus |
@@ -91,6 +109,10 @@ localhost
 | `signing.table` | millise saatja aadressiga kirjad allkirjastada ja millise võtmega? |
 | `key.table` | kus see võti failisüsteemis asub? |
 | `trusted.hosts` | kelle kirju **allkirjastada** (mitte kontrollida)? |
+
+OpenDKIM allkirjastab kirja, kui see tuleb `trusted.hosts`-is olevalt aadressilt **või sisseloginud kasutajalt** (port 587/465, ka Roundcube). Seepärast piisab siin ainult serverist endast.
+
+> **Ära lisa siia kogu laborivõrku (`192.168.XXX.0/24`).** Siis allkirjastaks OpenDKIM ka kirja, mille mõni teine masin (nt Debian) toob pordile 25 **ilma paroolita** ja võltsitud saatjaga `mari@perenimi.local` – võltskiri saaks ehtsa DKIM-allkirja. Selle võtte proovid järele 11.11-s.
 
 ### 11.4 /etc/opendkim.conf
 
@@ -250,13 +272,15 @@ Saada kiri ja kontrolli allkirja:
 ```bash
 swaks --server mail.perenimi.local -p 587 -tls --auth LOGIN --auth-user jaan --auth-password 'jaani-parool' \
       --from jaan@perenimi.local --to mari@perenimi.local --h-Subject "DKIM test"
-F=$(sudo grep -l "DKIM test" /home/mari/Maildir/new/* | tail -1)
+F=$(sudo bash -c 'grep -l "DKIM test" /home/mari/Maildir/new/* /home/mari/Maildir/cur/* 2>/dev/null' | tail -1)
 sudo grep -A1 "^DKIM-Signature" "$F"
 sudo opendkim-testmsg -C /etc/opendkim.conf < <(sudo cat "$F") && echo "Allkiri kehtib"
 sudo grep opendkim /var/log/mail.log | tail -3      # "DKIM-Signature field added (s=s1, d=perenimi.local)"
 ```
 
 Allkirja väljad: `d=` domeen, `s=` selektor, `h=` allkirjastatud päised, `bh=` sisu räsi, `b=` allkiri.
+
+> **Miks `sudo bash -c '…'`?** Ubuntu kodukaustad on teistele suletud (`drwxr-x---`). Kui kirjutad `sudo grep … /home/mari/Maildir/new/*`, proovib tärni `*` failinimedeks laiendada **sinu** shell tavakasutajana – see ei näe Mari kausta ja `grep` saab sõna-sõnalt `…/new/*` (viga `No such file or directory`). `sudo bash -c` laiendab tärni root'ina. `cur/` on loendis sellepärast, et kiri liigub sinna, kui Mari on postkasti juba avanud.
 
 ### 11.8 fail2ban
 
@@ -303,12 +327,13 @@ port     = imaps
 logpath  = /var/log/mail.log
 
 [roundcube-auth]
-enabled  = true
+# lülitatakse sisse peatükis 12.9, kui Roundcube'i sisselogimine töötab
+enabled  = false
 port     = http,https
 logpath  = /var/log/roundcube/errors.log
 ```
 
-> `roundcube-auth` vangla vajab logifaili, mis tekib alles peatükis 12. Kuni Roundcube'i pole, pane sellele `enabled = false` või loo fail: `sudo install -d -o www-data -g adm /var/log/roundcube && sudo install -o www-data -g adm -m 640 /dev/null /var/log/roundcube/errors.log`. **Ära loo faili root'i omanduses** – siis ei saa Roundcube sinna kirjutada ja fail2ban ei näe kunagi midagi.
+> `roundcube-auth` vangla jääb esialgu **välja** (`enabled = false`): logifail `/var/log/roundcube/errors.log` tekib alles peatükis 12 ja fail2ban ei käivitu, kui sisselülitatud vangla logifaili pole. Lisaks loeb fail2ban Roundcube'i logis **iga** ebaõnnestunud sisselogimise veaks – ka siis, kui põhjus on serdis või nimelahenduses, mitte paroolis. Kui see vangla oleks Roundcube'i seadistamise ajal sees, blokeeriks fail2ban pärast viit katset Windowsi kliendi ja `https://mail.perenimi.local` ei avaneks tunni aja jooksul üldse. Lülita vangla sisse 12.9-s, kui sisselogimine juba töötab.
 
 ```bash
 sudo fail2ban-client -t                       # OK: configuration test is successful
@@ -355,10 +380,205 @@ Lubatud peavad olema ainult: 22, 25, 80, 443, 465, 587, 993. Port 8891 (OpenDKIM
 | VRFY | `openssl s_client -starttls smtp -connect mail.perenimi.local:587 -crlf -quiet`, siis `VRFY mari` | `502 5.5.1 VRFY command is disabled` |
 | Vanad TLS-versioonid | `openssl s_client -connect mail.perenimi.local:993 -tls1_1` | ühendus ebaõnnestub |
 | DKIM allkiri | 11.7 | `key OK`, allkiri kehtib |
-| fail2ban | 10.8 | IP blokeeritakse |
+| fail2ban | 11.8 | IP blokeeritakse |
+| SPF sissetulevale kirjale (valikuline) | 11.11 test 1 Debianist | `550 5.7.23 … SPF fail - not authorized` |
+| DMARC sissetulevale kirjale (valikuline) | 11.11 test 4 Debianist | `milter-hold`, kiri on `postqueue -p` loendis `!`-ga |
 
-### 11.11 Valikuline: sissetulevate kirjade SPF-kontroll
+### 11.11 Valikuline: sissetulevate kirjade SPF- ja DMARC-kontroll
 
-OpenDKIM kontrollib sissetulevate kirjade DKIM-allkirju. Sissetulevate kirjade SPF-i kontrolliks on pakett `postfix-policyd-spf-python`, DMARC-poliitika rakendamiseks `opendmarc`. Kuna meie laborisse ei tule kirju internetist (peatükk 13), on need lisaülesanne. Täielikum lahendus, mis teeb ühe teenusena DKIM-i, SPF-i, DMARC-i ja rämpspostifiltri, on **Rspamd**.
+Seni tegi meie server SPF-i, DKIM-i ja DMARC-i jaoks ainult **saatja** poole: allkirjastas kirjad ja avaldas DNS-is kirjed. Nüüd paneme ta ka **vastuvõtjana** kontrollima, kas pordile 25 toodud kiri tuli päriselt sealt, kust väidab. Võõra meiliserveri rolli mängib **Debian**.
 
-> Varasem juhend: [Välise e-posti serveri seadistus koos SPF, DMARC'i ja DKIM'ga](../Epost_DNS/2.%20V%C3%A4lise%20e-posti%20serveri%20seadistus%20%28Postfix%20ja%20Dovecot%29%20koos%20SPF%2C%20DMARC'i%20ja%20DKIM'ga.md).
+Selleks on kaks lisateenust:
+
+| Teenus | Pakett | Mida teeb | Kuidas Postfixiga ühendub |
+| --- | --- | --- | --- |
+| SPF-kontroll | `postfix-policyd-spf-python` | kontrollib ümbriku `MAIL FROM` domeeni SPF-kirjet, `fail` korral lükkab kirja tagasi | *policy service* – Postfix küsib RCPT TO ajal „kas lubada?“ |
+| DMARC-kontroll | `opendmarc` | võrdleb `From:` päise domeeni SPF-i ja DKIM-i tulemusega ning rakendab domeeni DMARC-poliitikat (`p=quarantine` → karantiini) | *milter*, nagu OpenDKIM |
+
+Mõlemad kontrollivad ainult **võõrastelt serveritelt pordile 25** tulevaid kirju. Sisseloginud kasutajaid (587/465, Roundcube) need ei puuduta.
+
+#### A. SPF-kontroll
+
+**Ubuntu:**
+
+```bash
+sudo apt update
+sudo apt install -y postfix-policyd-spf-python
+sudo nano /etc/postfix/master.cf
+```
+
+Lisa faili **lõppu** (teine rida algab tühikutega – see on eelmise rea jätk):
+
+```text
+policyd-spf  unix  -       n       n       -       0       spawn
+    user=policyd-spf argv=/usr/bin/policyd-spf
+```
+
+Lisa SPF-kontroll saajapiirangutesse – **pärast** `reject_unauth_destination`:
+
+```bash
+sudo postconf -e \
+  'policyd-spf_time_limit = 3600' \
+  'smtpd_recipient_restrictions = reject_non_fqdn_recipient, permit_mynetworks, reject_unauth_destination, check_policy_service unix:private/policyd-spf, reject_unknown_recipient_domain'
+sudo postfix check
+sudo systemctl restart postfix
+```
+
+| Osa | Selgitus |
+| --- | --- |
+| `spawn … argv=/usr/bin/policyd-spf` | Postfix käivitab vajadusel SPF-kontrolli programmi kasutajana `policyd-spf` |
+| `check_policy_service unix:private/policyd-spf` | iga saaja juures küsitakse SPF-programmilt: `fail` → `550 5.7.23`, muu → lubatakse ja kirjale lisatakse päis `Received-SPF` |
+| järjekord | `permit_mynetworks` (server ise) ja `reject_unauth_destination` (relee) enne – SPF-i kontrollitakse ainult kirjadel, mis on meie domeenile. Pordil 587 kehtivad `master.cf`-i omad piirangud, sinna SPF-kontrolli ei lisata. |
+| `policyd-spf_time_limit` | Postfix ootab SPF-programmi vastust kuni tund (DNS-päringud võivad venida) |
+
+Seaded on failis `/etc/postfix-policyd-spf-python/policyd-spf.conf`. Vaikimisi `HELO_reject = Fail` ja `Mail_From_reject = Fail` sobivad, muuta pole vaja.
+
+**Test 1 – Debian võltsib saatjat (PEAB ebaõnnestuma).** Debian ütleb, et kiri on Marilt, aga Debiani IP ei ole `perenimi.local` MX-server:
+
+**Debian:**
+
+```bash
+swaks --server 192.168.XXX.20 --helo debian.perenimi.local \
+      --from mari@perenimi.local --to jaan@perenimi.local --h-Subject "SPF test"
+```
+
+Oodatav:
+
+```text
+<** 550 5.7.23 <jaan@perenimi.local>: Recipient address rejected: Message rejected due to: SPF fail - not authorized. …ip=192.168.XXX.10;r=perenimi.local
+```
+
+**Test 2 – õige server (peab õnnestuma).** Sama kiri Ubuntust endast – IP `192.168.XXX.20` on MX:
+
+**Ubuntu:**
+
+```bash
+swaks --server 192.168.XXX.20 --helo mail.perenimi.local \
+      --from mari@perenimi.local --to jaan@perenimi.local --h-Subject "SPF pass"
+sudo bash -c 'grep -h "^Received-SPF" $(grep -l "SPF pass" /home/jaan/Maildir/new/* /home/jaan/Maildir/cur/* 2>/dev/null)'
+```
+
+Oodatav: `250 2.0.0 Ok` ja päis `Received-SPF: Pass (mailfrom) … client-ip=192.168.XXX.20`.
+
+**Test 3 – Debian saadab oma nimel (peab õnnestuma).** `--from root@debian.perenimi.local`: domeenil `debian.perenimi.local` pole SPF-kirjet, tulemus on `None` ja kiri võetakse vastu. SPF keelab ainult seda, mida domeeni omanik on oma kirjes keelanud.
+
+> **NB!** Pärast seda annab peatüki 10.10 **test 2 Debianist** (`--from jaan@perenimi.local`) vea `550 5.7.23 … SPF fail`. See on õige käitumine – Debian ei tohi meie domeeni nimel saata. Tee test 2 edaspidi Ubuntus või kasuta Debianis oma domeeni saatjat (`--from root@debian.perenimi.local`).
+
+#### B. DMARC-kontroll (OpenDMARC)
+
+SPF kontrollib ainult ümbrikku (`MAIL FROM`). Inimene näeb aga päist `From:`. Ründaja saab ümbrikusse panna oma domeeni (SPF läbib) ja päisesse `From: mari@perenimi.local`. Seda püüab kinni DMARC: `From:` domeen peab ühtima SPF-i **või** DKIM-i domeeniga.
+
+**Ubuntu:**
+
+```bash
+sudo apt install -y opendmarc
+```
+
+Paigaldus küsib *„Configure database for opendmarc with dbconfig-common?“* – vasta **No** (andmebaasi on vaja ainult raportite saatmiseks, laboris neid ei saadeta).
+
+```bash
+sudo cp /etc/opendmarc.conf /etc/opendmarc.conf.orig
+sudo nano /etc/opendmarc.conf
+```
+
+Asenda kogu sisu:
+
+```text
+# /etc/opendmarc.conf – sissetulevate kirjade DMARC-kontroll
+AuthservID                  mail.perenimi.local
+TrustedAuthservIDs          mail.perenimi.local
+IgnoreAuthenticatedClients  true
+IgnoreHosts                 /etc/opendmarc/ignore.hosts
+SPFSelfValidate             true
+RejectFailures              true
+HoldQuarantinedMessages     true
+
+Socket                      inet:8893@127.0.0.1
+PidFile                     /run/opendmarc/opendmarc.pid
+PublicSuffixList            /usr/share/publicsuffix/public_suffix_list.dat
+Syslog                      true
+UMask                       0002
+UserID                      opendmarc
+```
+
+```bash
+sudo mkdir -p /etc/opendmarc
+printf '127.0.0.1\n::1\n' | sudo tee /etc/opendmarc/ignore.hosts
+sudo systemctl restart opendmarc
+sudo systemctl enable opendmarc
+sudo ss -tlnp | grep 8893                                     # 127.0.0.1:8893
+sudo postconf -e 'smtpd_milters = inet:127.0.0.1:8891, inet:127.0.0.1:8893'
+sudo systemctl reload postfix
+```
+
+| Seade | Selgitus |
+| --- | --- |
+| `AuthservID` / `TrustedAuthservIDs` | serveri nimi päises `Authentication-Results`; OpenDMARC usaldab OpenDKIM-i tulemust ainult sama nimega päisest |
+| `IgnoreAuthenticatedClients` | sisseloginud kasutajate kirju ei kontrollita – need on meie omad |
+| `SPFSelfValidate` | OpenDMARC teeb SPF-kontrolli ise, kui varasemat tulemust pole |
+| `RejectFailures` | `p=reject` korral lükatakse kiri tagasi (`550 5.7.1`) |
+| `HoldQuarantinedMessages` | `p=quarantine` korral jääb kiri Postfixi **ootejärjekorda** (*hold*) – administraator vaatab üle, kas kustutada või edasi saata |
+| `smtpd_milters = …8891, …8893` | **järjekord on tähtis:** kõigepealt OpenDKIM (kontrollib allkirja), siis OpenDMARC (kasutab DKIM-i tulemust) |
+
+**Test 4 – Debian võltsib `From:` päist (läheb karantiini).** Ümbrik on Debiani oma (`root@debian…`), päis väidab, et kiri on Marilt:
+
+**Debian:**
+
+```bash
+swaks --server 192.168.XXX.20 --helo debian.perenimi.local \
+      --from root@debian.perenimi.local --h-From 'Mari <mari@perenimi.local>' \
+      --to jaan@perenimi.local --h-Subject "DMARC test"
+```
+
+Debian saab vastuseks `250 Ok` – ründajale ei öelda, et kiri karantiini läks. Vaata Ubuntus:
+
+**Ubuntu:**
+
+```bash
+sudo postqueue -p
+sudo grep milter-hold /var/log/mail.log | tail -1
+```
+
+```text
+-Queue ID-  --Size-- ----Arrival Time---- -Sender/Recipient-------
+1D96FC4150!     627 Sat Nov 28 14:37:13  root@debian.perenimi.local
+                                         jaan@perenimi.local
+… milter-hold: END-OF-MESSAGE from debian.perenimi.local[192.168.XXX.10]: milter triggers HOLD action …
+```
+
+`!` järjekorranumbri järel tähendab **ootel** (*on hold*): kiri ei jõua Jaani postkasti. SPF andis `None` (Debiani domeenil kirjet pole), DKIM-allkirja polnud ja `From:` domeen `perenimi.local` ei ühti kummagagi → DMARC `fail` → meie kirje ütleb `p=quarantine`.
+
+```bash
+sudo postcat -hq 1D96FC4150 | grep -E "^(From|Authentication-Results)"   # dmarc=fail (p=quarantine …)
+sudo postsuper -d 1D96FC4150      # kustuta
+# või: sudo postsuper -H 1D96FC4150   # vabasta ja toimeta kohale
+```
+
+**Test 5 – DKIM päästab DMARC-i (peab õnnestuma).** Kui kiri kannab kehtivat `perenimi.local` allkirja, läbib DMARC ka siis, kui selle toob kohale teine server (nt listiserver või edasisuunamine). Kopeeri Mari postkastist mõni 11.7 allkirjastatud kiri Debiani ja saada see sealt uuesti:
+
+**Ubuntu:**
+
+```bash
+F=$(sudo bash -c 'grep -l "DKIM test" /home/mari/Maildir/new/* /home/mari/Maildir/cur/* 2>/dev/null' | tail -1)
+sudo sed '1,/^DKIM-Signature/{/^DKIM-Signature/!d}' "$F" > /tmp/allkirjaga.eml    # eemalda Postfixi lisatud read enne allkirja
+scp /tmp/allkirjaga.eml opilane@192.168.XXX.10:
+```
+
+**Debian:**
+
+```bash
+swaks --server 192.168.XXX.20 --helo debian.perenimi.local \
+      --from root@debian.perenimi.local --to jaan@perenimi.local --data @allkirjaga.eml
+```
+
+Jaani postkasti jõudnud kirjas on `dkim=pass header.d=perenimi.local` ja `dmarc=pass` – SPF ei klapinud, aga ühtiv DKIM-allkiri piisab.
+
+| Test | Saatja (Debian) | SPF | DKIM | DMARC | Tulemus |
+| --- | --- | --- | --- | --- | --- |
+| 1 | ümbrik `mari@perenimi.local` | **fail** | – | – | `550 5.7.23`, kiri tagasi |
+| 2 | Ubuntu, ümbrik `mari@perenimi.local` | pass | – | pass | postkasti |
+| 3 | ümbrik ja päis `root@debian.perenimi.local` | none | – | none | postkasti |
+| 4 | ümbrik `root@debian…`, päis `From: mari@perenimi.local` | none | none | **fail** | karantiin (`hold`) |
+| 5 | ümbrik `root@debian…`, allkirjastatud Mari kiri | none | **pass** | pass | postkasti |
+
+Täielikum lahendus, mis teeb ühe teenusena DKIM-i, SPF-i, DMARC-i ja rämpspostifiltri, on **Rspamd**.

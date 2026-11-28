@@ -182,7 +182,7 @@ submission inet n - y - - smtpd  <span class="k"># port 587</span>
   -o smtpd_tls_security_level=encrypt
   -o smtpd_sasl_auth_enable=yes
 smtpd_sender_login_maps = regexp:/etc/postfix/login_maps.regexp
-smtpd_milters = inet:localhost:8891      <span class="k"># OpenDKIM</span>
+smtpd_milters = inet:127.0.0.1:8891      <span class="k"># OpenDKIM</span>
 
 <span class="k"># DNS (ptk 11.6)</span>
 perenimi.local.        TXT "v=spf1 mx -all"
@@ -439,7 +439,7 @@ intro:'Mari saadab Jaanile arve: <i>„Palun maksa kontole EE12 3456 …“</i>.
 build:(bad)=>({cfg:bad?`<span class="k"># main.cf – VALE</span>
 <span class="b"># smtpd_milters puudub – OpenDKIM ei allkirjasta</span>
 <span class="k"># (DNS-is võib DKIM-kirje isegi olemas olla)</span>`:`<span class="k"># main.cf – ÕIGE (ptk 11.5)</span>
-<span class="g">smtpd_milters = inet:localhost:8891</span>
+<span class="g">smtpd_milters = inet:127.0.0.1:8891</span>
 <span class="g">non_smtpd_milters = $smtpd_milters</span>
 milter_default_action = accept`,
 steps:[

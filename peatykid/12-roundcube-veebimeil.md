@@ -292,7 +292,16 @@ Saada kiri Thunderbirdist ja ava see Roundcube'is – mõlemad näevad sama post
 
 ### 12.9 Turvalisus
 
-- **fail2ban** `roundcube-auth` vangla (11.8) – lülita see nüüd sisse (`enabled = true`), kontrolli `sudo fail2ban-client status roundcube-auth`.
+- **fail2ban** `roundcube-auth` vangla (11.8) – lülita see sisse alles nüüd, kui sisselogimine Windowsist **töötab**. fail2ban loeb iga `Login failed` rea veaks, ka siis, kui põhjus oli sert või nimelahendus – seadistamise ajal blokeeriks see Windowsi kliendi.
+
+  ```bash
+  sudo sed -i '/^\[roundcube-auth\]/,/^\[/ s/^enabled *= *false/enabled  = true/' /etc/fail2ban/jail.d/meiliserver.conf
+  grep -A3 "roundcube-auth" /etc/fail2ban/jail.d/meiliserver.conf   # enabled  = true
+  sudo fail2ban-client -t && sudo systemctl restart fail2ban
+  sudo fail2ban-client status roundcube-auth
+  ```
+
+  Kui Roundcube lakkab hiljem järsku avanemast (brauser jääb ootama), vaata, kas Windowsi IP on vanglas: `sudo fail2ban-client status roundcube-auth` → *Banned IP list*. Vabasta: `sudo fail2ban-client set roundcube-auth unbanip 192.168.XXX.50`.
 - `errors.log` peab kuuluma `www-data`-le. Proovi valet parooli ja vaata: `sudo tail -1 /var/log/roundcube/errors.log` → `IMAP Error: Login failed for mari@perenimi.local … from 192.168.XXX.50`.
 - Uuenda Roundcube'i regulaarselt (`apt upgrade`) – veebimeil on internetis üks enim rünnatud rakendusi.
 
@@ -302,7 +311,7 @@ Siin on koos kõik tüüpilised vead, mis Roundcube'iga laboris ette tulevad. **
 
 | Mida näed | Tõenäoline põhjus | Vaata |
 | --- | --- | --- |
-| Brauser jääb ootama, *ERR_CONNECTION_TIMED_OUT* | Ubuntu tulemüür, vale IP | 12.10.2 |
+| Brauser jääb ootama, *ERR_CONNECTION_TIMED_OUT* | Ubuntu tulemüür, vale IP, fail2ban blokeering | 12.10.2 |
 | *Saiti ei leitud* / *DNS_PROBE_FINISHED_NXDOMAIN* | Windows ei leia nime | 12.10.2 |
 | Avaneb Apache'i vaikeleht või vale sait | virtuaalhost pole sisse lülitatud | 12.10.2 |
 | Brauser hoiatab serdi eest | Windows ei usalda labori CA-d | 12.10.2 |
@@ -383,6 +392,7 @@ Test-NetConnection mail.perenimi.local -Port 443    # TcpTestSucceeded : True
 | --- | --- | --- |
 | `Resolve-DnsName` annab vea | Windowsi DNS-server ei ole Debian (`192.168.XXX.10`) või BIND-is pole `mail` kirjet | `ipconfig /all` → *DNS Servers*; DHCP valik 6 (peatükk 4); tsoonifail (peatükk 3); siis `ipconfig /flushdns` |
 | `TcpTestSucceeded : False` | Ubuntu tulemüür ei luba porti 443 või Apache ei tööta | `sudo ufw allow 80/tcp`, `sudo ufw allow 443/tcp` (12.4), `sudo systemctl status apache2` |
+| Leht avanes varem, pärast mitut ebaõnnestunud sisselogimist jääb brauser ootama | fail2ban blokeeris Windowsi IP (`roundcube-auth` vangla) | `sudo fail2ban-client status roundcube-auth`, `sudo fail2ban-client set roundcube-auth unbanip <Windowsi IP>` |
 | Avaneb *Apache2 Ubuntu Default Page* | `mail.perenimi.local` virtuaalhost on sisse lülitamata | `sudo a2ensite mail.perenimi.local`, `sudo apache2ctl -S`, `sudo systemctl reload apache2` (12.4) |
 | Brauser: *Teie ühendus pole privaatne* | Windows ei usalda labori CA-d või sert on ajutine | peatükk 8.7 (CA Windowsi), 8.9–8.10 (Apache'i sert) |
 

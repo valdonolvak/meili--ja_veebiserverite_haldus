@@ -318,7 +318,8 @@ ls -l /var/www/wp.perenimi.local/wp-config.php  # -rw-r----- www-data www-data
 7. **Katse:** muuda Maildiris salvestatud kirja sisu ühe tähe võrra (`sudo nano`) ja kontrolli allkirja uuesti. Mis juhtus?
 8. Paigalda fail2ban (11.8). Kontrolli `fail2ban-regex`-iga.
 9. Saada Debian-st 6 korda vale parooliga (`swaks … --auth-password vale`), kontrolli `fail2ban-client status postfix-sasl`, vabasta IP.
-10. Täida turvakontrolli tabel 10.10.
+10. Täida turvakontrolli tabel 11.10.
+11. *Valikuline:* lülita sisse sissetulevate kirjade SPF- ja DMARC-kontroll (11.11) ja tee Debianist testid 1–5. Täida 11.11 lõpus olev tabel oma tulemustega.
 
 **Kontrollpunkt:** `opendkim-testkey` → `key OK`; kirja päises `DKIM-Signature: … d=perenimi.local; s=s1`; `dig +short TXT _dmarc.perenimi.local` vastab; Debian IP oli fail2ban-i nimekirjas.
 

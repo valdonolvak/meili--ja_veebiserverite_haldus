@@ -806,13 +806,13 @@ sudo ls /home/mari/Maildir/cur/ | wc -l
 sudo ls -lt /home/mari/Maildir/new/ /home/mari/Maildir/cur/ | head
 
 # Kõigi kirjade saatja ja teema korraga
-sudo grep -H -m2 -E '^(From|Subject):' /home/mari/Maildir/new/* /home/mari/Maildir/cur/* 2>/dev/null
+sudo bash -c 'grep -H -m2 -E "^(From|Subject):" /home/mari/Maildir/new/* /home/mari/Maildir/cur/* 2>/dev/null'
 
 # Loe uusim kiri tervikuna (päised + sisu)
 sudo bash -c 'less "$(ls -t /home/mari/Maildir/new/* /home/mari/Maildir/cur/* 2>/dev/null | head -1)"'
 ```
 
-`less`-ist väljud klahviga `q`. Faile **ära muuda ega kustuta käsitsi**, kui Dovecot töötab – kasuta selleks viise 2 või 3.
+`less`-ist väljud klahviga `q`. Tärniga (`*`) käskudes on vaja `sudo bash -c '…'`: Mari kodukaust on teistele suletud ja tavakasutaja shell ei saa tärni failinimedeks laiendada – seda peab tegema root. Faile **ära muuda ega kustuta käsitsi**, kui Dovecot töötab – kasuta selleks viise 2 või 3.
 
 > Täpitähtedega teema näeb failis välja nt `Subject: =?UTF-8?Q?Tere_t=C3=A4pit=C3=A4htedega?=`. See on MIME-kodeering (päises tohivad olla ainult ASCII-märgid); meiliklient ja viisid 2–3 näitavad seda tavalise tekstina.
 

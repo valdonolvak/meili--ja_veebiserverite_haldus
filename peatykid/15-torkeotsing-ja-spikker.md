@@ -134,7 +134,7 @@ sudo doveadm log errors             # viimased vead
 | --- | --- | --- |
 | `opendkim-testkey: … unexpected reply class/type (-1/-1)` | OpenDKIM ei leia DNS-ist võtit (libunbound) | `Nameservers 192.168.XXX.10` (11.4), `opendkim-testkey -x /etc/opendkim.conf …` |
 | `key not secure` | tsoon pole DNSSEC-iga allkirjastatud | laboris normaalne, mitte viga |
-| kirjal puudub `DKIM-Signature` | saatja domeen pole `signing.table`-is või IP pole `trusted.hosts`-is; milter pole ühendatud | `postconf smtpd_milters`, `grep opendkim /var/log/mail.log` |
+| kirjal puudub `DKIM-Signature` | saatja domeen pole `signing.table`-is; kiri ei tulnud sisseloginud kasutajalt ega `trusted.hosts`-is olevalt aadressilt; milter pole ühendatud | `postconf smtpd_milters`, `grep opendkim /var/log/mail.log` |
 | `can't load key from …: Permission denied` | võtme omanik vale | `chown -R opendkim:opendkim /etc/opendkim` |
 | `opendkim-testmsg` ebaõnnestub | DNS-is vana võti või kirja on muudetud | võrdle `dig TXT s1._domainkey.perenimi.local` ja `s1.txt` |
 
